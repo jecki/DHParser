@@ -95,7 +95,7 @@ def test():
         xml = f.read()
     dom = parse_xml(xml)
 
-    print("Entferne alle <lb/> und aller leeren <li> </li> Elemente")
+    print("Entferne alle <lb/> und alle leeren <li> </li> Elemente")
     entferne_leere_tags(dom)
 
     print("Prüfe alle <p>-Elemente auf ein xml:id-Attribut")
