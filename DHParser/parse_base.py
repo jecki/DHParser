@@ -452,7 +452,7 @@ class Parser:
         """
         return None
 
-    def set_proxy(self, proxy: Optional[ParseFunc]):
+    def set_proxy(self, proxy: Union[ParseFunc, BoundParseFunc, None]):
         """Sets a proxy that replaces the _parse()-method. Call "set_proxy"
         with "None" to remove a previously set proxy. Typical use case is
         the installation of a tracing debugger. See module "trace".
@@ -465,7 +465,7 @@ class Parser:
                 proxy = proxy.__get__(self, type(self))
             else:
                 # if proxy is a method it must be a method of self
-                assert proxy.__self__ == self
+                assert getattr(proxy, '__self__', None) == self
             if self._parse_proxy != self._parse and proxy != self._parse\
                     and proxy != self._parse_proxy:
                 # in the following `encode('utf-8')` is silly but needed, because
@@ -474,7 +474,7 @@ class Parser:
                     f'parsing proxy has been cleared with "parser.set_proxy(None)", first! '
                     f'Parser "{self}" still has proxy: "{self._parse_proxy}" which cannot '
                     f'be overwritten with "{proxy}".').encode('utf-8'))
-            self._parse_proxy = cast(ParseFunc, proxy)
+            self._parse_proxy = cast(BoundParseFunc, proxy)
 
     def name(self, pname: str="", disposable: Optional[bool] = None) -> Parser:  # -> Self for Python 3.11 and above...
         """Sets the parser name to "pname" and returns "self". If

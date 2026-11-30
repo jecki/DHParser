@@ -61,9 +61,9 @@ else:
 try:
     import cython
     cython_optimized = cython.compiled  # type: bool
-    if cython_optimized:  # not ?
-        import DHParser.externallibs.shadow_cython as cython
-except (NameError, ImportError):
+    # if cython_optimized:  # not ?
+    #     import DHParser.externallibs.shadow_cython as cython
+except (NameError, ImportError, ModuleNotFoundError):
     cython_optimized = False
     import DHParser.externallibs.shadow_cython as cython
 
