@@ -861,7 +861,7 @@ def grammar_unit(test_unit, parser_factory, transformer_factory, report='REPORT'
                     except KeyError as ke:
                         # ignore key errors in case they are only consequential errors
                         # of earlier errors
-                        if err.code != PYTHON_ERROR_IN_TEST:
+                        if not errata and err.code != PYTHON_ERROR_IN_TEST:
                             raise ke
                 # keep test-items, so that the order of the items is the same as
                 # in which they are processed in the pipeline.

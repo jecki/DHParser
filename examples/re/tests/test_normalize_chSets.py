@@ -11,10 +11,22 @@ scriptpath = os.path.abspath(scriptpath)
 
 from DHParser.configuration import set_config_value, read_local_config
 from DHParser.nodetree import Node
-from reParser import compile_src, chRanges, serialize_re
+from reParser import compile_src, chRanges, serialize_re, flagProcessing
 from runeranges import RRstr, sort_and_merge, range_intersection
 
 # read_local_config(os.path.join(scriptpath, 'reConfig.ini'))
+
+class TestFlagProcessing:
+    def setup_class(self):
+        set_config_value('re.KeepFixedCharSets', True, allow_new_key=True)
+
+    def test_flags_processing(self):
+        result, errors = compile_src('\ufeff' + r'\s(?u:\w(?a:\w(?u:\w)(?a:\w)))', 'AST')
+        assert not errors
+        fp = flagProcessing.factory()
+        result = fp(result)
+        print(result.as_sxpr())
+
 
 class TestChRanages:
     def test_ch_ranges(self):
@@ -36,14 +48,29 @@ class TestNormalizer:
     def setup_class(self):
         set_config_value('re.KeepFixedCharSets', True, allow_new_key=True)
 
-    def test_normalizer(self):
-        result, errors = compile_src('\ufeff(?a)[^a\d\S]', 'normalized')
+    def check(self, re_src, expected):
+        result, errors = compile_src('\ufeff' + re_src, 'normalized')
         assert not errors
-        assert serialize_re(result) == r'[[^a]&&\D&&\s]', serialize_re(result)
+        serialized = serialize_re(result)
+        if expected is not None:
+            assert serialized == expected
+        else:
+            print(result.as_sxpr())
+            print(serialized)  # for test-debugging or just trying things
 
-        result, errors = compile_src('\ufeff(?a)[a\d\S]', 'normalized')
-        assert not errors
-        assert serialize_re(result) == r'[a]|\d|\S', serialize_re(result)
+    def test_basic(self):
+        self.check(r'[A-Z]|[a-z]|[0-9]', '[0-9A-Za-z]')
+        self.check(r'[\U00010000-\U0010FFFF]', r'[\U010000-\U10ffff]')
+
+    # def test_charsets(self):
+    #     self.check(r'[^a\d\S]', None)
+    #     self.check(r'(?a)[^a\d\S]', None)
+    #     pass
+
+    def test_normalizer(self):
+        self.check(r'(?a)[^a\d\S]', r'[[^a]&&\D&&\s]')
+        self.check(r'(?a)[a\d\S]', r'[a]|\d|\S')
+
 
 
 

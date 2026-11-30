@@ -343,7 +343,7 @@ SPECIAL_MAP = {
 
 re_AST_transformation_table = {
     # AST Transformations for the re-grammar
-    # "<": [],  # called for each node before calling its specific rules
+    "<": [], # TODO: Serialize change of flags!!! # called for each node before calling its specific rules
     # "*": [],  # fallback for nodes that do not appear in this table
     # ">": [],  # called for each node after calling its specific rules
     "regular_expression": [],
@@ -398,6 +398,11 @@ class Flags(NamedTuple):
 
     def __str__(self) -> str:
         return f"({''.join(sorted(self.positive))},{''.join(sorted(self.negative))})"
+
+    def __eq__(self, other: Flags) -> bool:
+        assert isinstance(other, Flags)
+        return self.positive == other.positive and self.negative == other.negative
+
 
 NO_FLAGS = Flags(set(), set())
 FLAG_SET = frozenset({
@@ -496,6 +501,7 @@ class FlagProcessing(Compiler):
         for i in range(len(self.path) - 1, -1, -1):
             effective = self.path[i].get_attr('effective_flags', NO_FLAGS)
             if effective:
+                effective = copy.deepcopy(effective)
                 break
         else:
             effective = Flags({'u'}, set())
@@ -503,11 +509,31 @@ class FlagProcessing(Compiler):
         for nd in self.path[i + 1:]:
             flags = nd.get_attr('flags', False)
             if flags:
+                assert not flags.positive & flags.negative, f"Flag(s) {flags} is/are set and unset at the same time!"
+                assert len(flags.positive & {'a', 'u', 'L'}) <= 1, \
+                    f'Only one of the flags "a" (ASCII-only), "u" (unicode), and "L" (locale) ' \
+                    'can be set at the same time!'
+                assert len(flags.negative & {'a', 'u', 'L'}) <= 2, \
+                    f'Only two of the flags "a" (ASCII-only), "u" (unicode), and "L" (locale) ' \
+                    'can be unset at the same time!'
+                if 'a' in flags.positive:  negative = {'u', 'L'}
+                elif 'u' in flags.positive:  negative = {'a', 'L'}
+                elif 'L' in flags.positive:  negative = {'a', 'u'}
+                else:  negative = set()
+                flags.positive.difference_update(effective.positive)
+                flags.negative.difference_update(effective.negative)
                 effective.positive.update(flags.positive)
-                effective.positive.difference_update(flags.negative)
+                effective.positive.difference_update(flags.negative | negative)
                 effective.negative.difference_update(FLAG_SET)
                 effective.negative.update(FLAG_SET - effective.positive)
-                nd.attr['effective_flags'] = copy.deepcopy(effective)
+                if flags:
+                    nd.attr['flags'] = flags
+                    nd.attr['effective_flags'] = copy.deepcopy(effective)
+                else:
+                    if nd.has_attr('flags'):
+                        del nd.attr['flags']
+                    if nd.has_attr('effective_flags'):
+                        del nd.attr['effective_flags']
         return effective
 
     def on_regular_expression(self, node):
@@ -540,8 +566,14 @@ class FlagProcessing(Compiler):
                     'place the flag "x" at the very beginning of your pattern '
                     'with the flag group "(?x)".', WARNING)
         node = self.fallback_compiler(node)
-        self.effective_flags = save
-        if len(node.result) == 1 and not node.result[0].has_attr():
+        if self.effective_flags == save:
+            if node.has_attr('flags'):
+                del node.attr['flags']
+            if node.has_attr('effective_flags'):
+                del node.attr['effective_flags']
+        else:
+            self.effective_flags = save
+        if len(node.result) == 1:  # and not node.result[0].has_attr():
             replace_by_single_child(self.path)
         return node
 
@@ -769,7 +801,7 @@ def merge_charsets(charsets: Sequence[Node]) -> Node:
     for rr in rr_list[1:]:
         merged = union_with_compl(merged, rr)
     attr = {'complement': '^'} if merged[0] else {}
-    node = Node('charset', chRanges(merged[1])[0]).with_attr(attr).with_pos(charsets[0].pos)
+    node = Node('charset', chRanges(merged[1])).with_attr(attr).with_pos(charsets[0].pos)
     return node
 
 
@@ -889,12 +921,12 @@ class NormalizeCharsets(Compiler):
                         del m.attr['complement']
                     else:
                         m.attr['complement'] = '^'
-                node.name = 'intersection'
+                node.name = "intersection"  # intersecion never stems from re.ebnf!
                 head.attr['complement'] = '^'
                 del node.attr['complement']
             else:
                 node.name = 'alternative'
-            node.result = (head, *move)
+            node.result = (head, *move) if result else tuple(move)
         else:
             node.result = result
         return node
