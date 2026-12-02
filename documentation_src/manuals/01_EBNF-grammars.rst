@@ -1018,7 +1018,7 @@ parser stops short:
     >>> json_parser = create_parser(json_gr, "JSON")
     >>> syntax_tree = json_parser(testdata)
     >>> print(syntax_tree.errors[0])
-    1:33: Error (1010): member expected by parser 'object', but »\n\n\n "numbe...« found instead!
+    1:33: Error (1010): member expected by parser 'object', but »\n\n\n "numbe...« found instead! Related error location: 1:31
 
 While it does not make much sense with JSON, restricting the implicit
 whitespace to only certain kinds of whitespace, allows us to introduce other
@@ -1499,10 +1499,10 @@ of failure::
     >>> arithmetic = create_parser(arithmetic_grammar, "arithmetic")
     >>> terms = arithmetic('(2 - 3 * (4 + 5)')
     >>> print(terms.errors[0])
-    1:17: Error (1010): »)« expected by parser 'group', but END OF FILE found instead!
+    1:17: Error (1010): »)« expected by parser 'group', but END OF FILE found instead! Related error location: 1:1
     >>> terms = arithmetic('(2 - 3) * ( )')
     >>> print(terms.errors[0])
-    1:13: Error (1010): expression expected by parser 'group', but »)« found instead!
+    1:13: Error (1010): expression expected by parser 'group', but »)« found instead! Related error location: 1:11
 
 The error messages give a much better indication of the cause of the
 error. What is reported as cause is either the name of the parser that
@@ -1589,7 +1589,7 @@ deliver understandable error-messages::
     >>> print(json_string('"alpha"'))
     "alpha"
     >>> for e in json_string('"al\\pha"').errors:  print(e)
-    1:4: Error (1010): Illegal character(s) »\pha"« in string.
+    1:4: Error (1010): Illegal character(s) »\pha"« in string. Related error location: 1:1
     1:4: Error (1040): Parser "string" stopped before end, at: »\pha"« Terminating parser.
 
 It is possible to place an error code or number at the beginning of
@@ -1613,7 +1613,7 @@ below these::
     ...            "Allowed values are b,n,r,t,u'") + grammar
     >>> json_string = create_parser(grammar, 'json_string')
     >>> for e in json_string(r'"al\pha"').errors:  print(e)
-    1:4: Error (1010): Illegal escape sequence »\pha"« Allowed values are b,n,r,t,u
+    1:4: Error (1010): Illegal escape sequence »\pha"« Allowed values are b,n,r,t,u Related error location: 1:1
     1:4: Error (1040): Parser "string" stopped before end, at: »\pha"« Terminating parser.
 
 Here, the more specific and more understandable error message
@@ -1922,13 +1922,13 @@ parser when an error was raised by the string-parser::
     >>> print(tree.content)
     "al\pha"
     >>> print(tree.errors[0])
-    1:4: Error (1010): Illegal escape sequence »\pha"«
+    1:4: Error (1010): Illegal escape sequence »\pha"« Related error location: 1:1
     >>> print(tree.as_sxpr())
     (string
       (:Text '"')
       (characters
         (plain "al"))
-      (string_skip_R1__ `(err "1:4: Error (1010): Illegal escape sequence »\pha\"«") "\pha")
+      (string_skip_R1__ `(err "1:4: Error (1010): Illegal escape sequence »\pha\"« Related error location: 1:1") "\pha")
       (:Text '"'))
 
 After the error has occurred at the illegal escape-sequence, the
@@ -1955,13 +1955,13 @@ expression::
     >>> print(tree.content)
     "al\pha"
     >>> print(tree.errors[0])
-    1:4: Error (1010): Illegal escape sequence »\pha"«
+    1:4: Error (1010): Illegal escape sequence »\pha"« Related error location: 1:1
     >>> print(tree.as_sxpr())
     (string
       (:Text '"')
       (characters
         (plain "al"))
-      (string_resume_R1__ `(err "1:4: Error (1010): Illegal escape sequence »\pha\"«") '\pha"'))
+      (string_resume_R1__ `(err "1:4: Error (1010): Illegal escape sequence »\pha\"« Related error location: 1:1") '\pha"'))
 
 Note, that this time, the zombie-node also contains the closing
 quotation marks. Also, it should be observed, that the regular
@@ -2001,7 +2001,7 @@ at the first error. Further errors are neither detected nor reported::
     ... grey: "black and white" '''
     >>> result = config_parser(cfg_data_with_errors)
     >>> for error in result.errors_sorted:  print(error)
-    4:8: Error (1010): value expected by parser 'entry', but »rose"\nBuil...« found instead!
+    4:8: Error (1010): value expected by parser 'entry', but »rose"\nBuil...« found instead! Related error location: 4:1
     4:8: Error (1040): Parser "config" stopped before end, at: »rose"\nBuil...« Terminating parser.
 
 After adding suitable `resume`-clauses for those symbols the definition
@@ -2015,9 +2015,9 @@ a single pass::
     >>> config_parser = create_parser(config_grammar)
     >>> result = config_parser(cfg_data_with_errors)
     >>> for error in result.errors_sorted:  print(error)
-    4:8: Error (1010): value expected by parser 'entry', but »rose"\nBuil...« found instead!
-    7:1: Error (1010): »]« expected by parser 'heading', but »red: "warm...« found instead!
-    8:6: Error (1010): »:« expected by parser 'entry', but »1: "cold"\n...« found instead!
+    4:8: Error (1010): value expected by parser 'entry', but »rose"\nBuil...« found instead! Related error location: 4:1
+    7:1: Error (1010): »]« expected by parser 'heading', but »red: "warm...« found instead! Related error location: 6:1
+    8:6: Error (1010): »:« expected by parser 'entry', but »1: "cold"\n...« found instead! Related error location: 8:1
 
 It can become difficult to find a reentry point with regular expressions
 that is on the same level of the parser call chain (or one level higher
@@ -2061,7 +2061,7 @@ document could be parsed::
     >>> example_with_errors = '[1, 2, A, [5, 6; 7], 8, ]'
     >>> result = list_parser(example_with_errors)
     >>> for e in result.errors: print(e)
-    1:8: Error (1010): _item expected by parser '_items', but »A, [5, 6; ...« found instead!
+    1:8: Error (1010): _item expected by parser '_items', but »A, [5, 6; ...« found instead! Related error location: 1:6
     1:8: Error (1040): Parser "_document" stopped before end, at: »A, [5, 6; ...« Terminating parser.
 
 Now, let's define some regular expression based rules to resume parsing after
@@ -2087,9 +2087,9 @@ particular example::
     >>> list_parser = create_parser(resumption_rules + number_list_grammar)
     >>> result = list_parser(example_with_errors)
     >>> for e in result.errors: print(e)
-    1:8: Error (1010): _item expected by parser '_items', but »A, [5, 6; ...« found instead!
-    1:16: Error (1010): »]« expected by parser 'list', but »; 7], 8, ]« found instead!
-    1:25: Error (1010): _item expected by parser '_items', but »]« found instead!
+    1:8: Error (1010): _item expected by parser '_items', but »A, [5, 6; ...« found instead! Related error location: 1:6
+    1:16: Error (1010): »]« expected by parser 'list', but »; 7], 8, ]« found instead! Related error location: 1:11
+    1:25: Error (1010): _item expected by parser '_items', but »]« found instead! Related error location: 1:23
 
 All errors are located and reported properly in a single run and the
 parser continues right through until the end of the document as we'd
@@ -2100,9 +2100,9 @@ are involved::
     >>> example_with_errors_2 = '[1, 2, A, [5, 6; [7, 8], 9], 10, ]'
     >>> result = list_parser(example_with_errors_2)
     >>> for e in result.errors: print(e)
-    1:8: Error (1010): _item expected by parser '_items', but »A, [5, 6; ...« found instead!
-    1:16: Error (1010): »]« expected by parser 'list', but »; [7, 8], ...« found instead!
-    1:28: Error (1010): _EOF expected by parser '_document', but », 10, ]« found instead!
+    1:8: Error (1010): _item expected by parser '_items', but »A, [5, 6; ...« found instead! Related error location: 1:6
+    1:16: Error (1010): »]« expected by parser 'list', but »; [7, 8], ...« found instead! Related error location: 1:11
+    1:28: Error (1010): _EOF expected by parser '_document', but », 10, ]« found instead! Related error location: 1:1
     1:28: Error (1040): Parser "_document" stopped before end, at: », 10, ]« Terminating parser.
 
 Here, the parser stopped before the end of the document, which shows
@@ -2114,11 +2114,11 @@ what went wrong::
     >>> resume_notices_on(list_parser)
     >>> result = list_parser(example_with_errors_2)
     >>> for e in result.errors: print(e)
-    1:8: Error (1010): _item expected by parser '_items', but »A, [5, 6; ...« found instead!
+    1:8: Error (1010): _item expected by parser '_items', but »A, [5, 6; ...« found instead! Related error location: 1:6
     1:9: Notice (50): Skipping from 1:8 'A, [5, ...' within _item->:_item to 1:9 ', [5, 6...'
-    1:16: Error (1010): »]« expected by parser 'list', but »; [7, 8], ...« found instead!
+    1:16: Error (1010): »]« expected by parser 'list', but »; [7, 8], ...« found instead! Related error location: 1:11
     1:24: Notice (50): Resuming from list at 1:16 '; [7, 8...' with _items->:Series at 1:24 ', 9], 1...'
-    1:28: Error (1010): _EOF expected by parser '_document', but », 10, ]« found instead!
+    1:28: Error (1010): _EOF expected by parser '_document', but », 10, ]« found instead! Related error location: 1:1
     1:28: Error (1040): Parser "_document" stopped before end, at: », 10, ]« Terminating parser.
 
 What is of interest here, is the second notice: It seems that the error
@@ -2144,9 +2144,9 @@ rackets!)::
     >>> from DHParser.error import RESUME_NOTICE
     >>> for e in result.errors:
     ...     if e.code != RESUME_NOTICE: print(e)
-    1:8: Error (1010): _item expected by parser '_items', but »A, [5, 6; ...« found instead!
-    1:16: Error (1010): »]« expected by parser 'list', but »; [7, 8], ...« found instead!
-    1:34: Error (1010): _item expected by parser '_items', but »]« found instead!
+    1:8: Error (1010): _item expected by parser '_items', but »A, [5, 6; ...« found instead! Related error location: 1:6
+    1:16: Error (1010): »]« expected by parser 'list', but »; [7, 8], ...« found instead! Related error location: 1:11
+    1:34: Error (1010): _item expected by parser '_items', but »]« found instead! Related error location: 1:32
 
 This time, the parser does not terminate before the end. The
 resume-notices show that resumption does not get caught on the nested
@@ -2350,7 +2350,7 @@ tag-name so that it can compared with the tag-name of the ending-tag::
           (TagName "line"))))
     >>> result = parseXML('<line>O Rose thou art sick.</enil>')
     >>> print(result.errors[0])
-    1:28: Error (1010): ETag = `</` ::TagName "line" § `>` expected by parser 'element', but »</enil>« found instead!
+    1:28: Error (1010): ETag = `</` ::TagName "line" § `>` expected by parser 'element', but »</enil>« found instead! Related error location: 1:1
 
 Here, the TagName-parser in the definition has been prefixed with a
 double colon ``::``. This double colon is the "Pop"-operator and can be
@@ -2653,7 +2653,7 @@ XML-Parser with a little mistake::
     ... </doc>'''
     >>> result = parseXML(xmldoc)
     >>> for e in result.errors_sorted: print(e)
-    3:21: Error (1010): »>« expected by parser 'ETag', but »litle>\n   ...« found instead!
+    3:21: Error (1010): »>« expected by parser 'ETag', but »litle>\n   ...« found instead! Related error location: 3:19
     3:21: Error (1040): Parser "document" stopped before end, at: »litle>\n   ...« Terminating parser.
     5:7: Error (1050): Capture-stack not empty after end of parsing: TagName 1 item
 
@@ -2679,8 +2679,8 @@ tag-names::
     >>> parseXML = create_parser(miniXML)
     >>> result = parseXML(xmldoc)
     >>> for e in result.errors_sorted: print(e)
-    3:19: Error (1010): ETag = `</` ::TagName "title" § `>` expected by parser 'element', but »</litle>\n ...« found instead!
-    5:1: Error (1010): ETag = `</` ::TagName "title" § `>` expected by parser 'element', but »</doc>« found instead!
+    3:19: Error (1010): ETag = `</` ::TagName "title" § `>` expected by parser 'element', but »</litle>\n ...« found instead! Related error location: 3:5
+    5:1: Error (1010): ETag = `</` ::TagName "title" § `>` expected by parser 'element', but »</doc>« found instead! Related error location: 2:1
 
 The second error is merely a consequential error. One can imagine that,
 had the mistake of misspelling the ending tag occurred deeper in the XML
@@ -2709,7 +2709,7 @@ parser forward to the next angular bracket.::
     >>> parseXML = create_parser(miniXML)
     >>> result = parseXML(xmldoc)
     >>> for e in result.errors_sorted: print(e)
-    3:19: Error (1010): ETag = `</` ::TagName "title" § `>` expected by parser 'element', but »</litle>\n ...« found instead!
+    3:19: Error (1010): ETag = `</` ::TagName "title" § `>` expected by parser 'element', but »</litle>\n ...« found instead! Related error location: 3:5
 
 If it only was so simple! Let's see what happens if we treat our
 parser with another, rather obvious or common mistake: Forgetting
@@ -2722,9 +2722,9 @@ omitting the closing slash ``/`` in an empty tag)::
     ... </doc>'''
     >>> result = parseXML(xmldoc)
     >>> for e in result.errors_sorted: print(e)
-    3:26: Error (1010): ETag = `</` ::TagName "wrong" § `>` expected by parser 'element', but »</title>\n<...« found instead!
-    4:1: Error (1010): ETag = `</` ::TagName "title" § `>` expected by parser 'element', but »</doc>« found instead!
-    4:7: Error (1010): ETag = `</` ::TagName "doc" § `>` expected by parser 'element', but END OF FILE found instead!
+    3:26: Error (1010): ETag = `</` ::TagName "wrong" § `>` expected by parser 'element', but »</title>\n<...« found instead! Related error location: 3:19
+    4:1: Error (1010): ETag = `</` ::TagName "title" § `>` expected by parser 'element', but »</doc>« found instead! Related error location: 3:4
+    4:7: Error (1010): ETag = `</` ::TagName "doc" § `>` expected by parser 'element', but END OF FILE found instead! Related error location: 2:1
 
 In this case the removal of the last value from the stack in the
 ``@element_resume``-rule results in a cascade of consecutive errors
@@ -2760,7 +2760,7 @@ A more robust rule-set for our mini-XML-grammar might be::
     >>> parseXML = create_parser(miniXML)
     >>> result = parseXML(xmldoc)
     >>> for e in result.errors_sorted: print(e)
-    3:26: Error (1010): ETag = `</` ::TagName "wrong" § `>` expected by parser 'element', but »</title>\n<...« found instead!
+    3:26: Error (1010): ETag = `</` ::TagName "wrong" § `>` expected by parser 'element', but »</title>\n<...« found instead! Related error location: 3:19
 
 This rule has been designed to cover both of the previous cases. However,
 if we combine both errors, its limitations begin to show::
@@ -2772,8 +2772,8 @@ if we combine both errors, its limitations begin to show::
     ... </doc>'''
     >>> result = parseXML(xmldoc)
     >>> for e in result.errors_sorted: print(e)
-    3:26: Error (1010): ETag = `</` ::TagName "wrong" § `>` expected by parser 'element', but »</litle>\n ...« found instead!
-    5:1: Error (1010): ETag = `</` ::TagName "title" § `>` expected by parser 'element', but »</doc>« found instead!
+    3:26: Error (1010): ETag = `</` ::TagName "wrong" § `>` expected by parser 'element', but »</litle>\n ...« found instead! Related error location: 3:19
+    5:1: Error (1010): ETag = `</` ::TagName "title" § `>` expected by parser 'element', but »</doc>« found instead! Related error location: 3:5
 
 Here, it seems almost impossible to avoid an error-cascade in
 combination with context-sensitive parsers if met with a combination of

@@ -350,7 +350,7 @@ class Error:
             prefix += f"{max(self.line, 0)}:{max(self.column, 0)}: "
         l, c = self.line, self.column
         postfix = ", ".join(f"{max(rl.line, 0)}:{max(rl.column, 0)}"
-                            for rl in self.related if (rl.line, rl.column) == (l, c))
+                            for rl in self.related if (rl.line, rl.column) != (l, c))
         if postfix:
             postfix = f" Related error location{'s' if len(self.related) > 1 else ''}: " + postfix
         return ''.join((prefix, f"{self.severity} ({self.code}): {self.message}", postfix))
