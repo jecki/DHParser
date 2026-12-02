@@ -83,6 +83,16 @@ class TestErrorSupport:
             pass
 
 
+class TestRelatedErrorLocations:
+    def test_related(self):
+        from DHParser.parsers import parse_XML
+        try:
+            _ = parse_XML('<a><b></a>')
+        except ValueError as e:
+            print(e)
+
+
+
 if __name__ == "__main__":
     from DHParser.testing import runner
     runner("", globals())

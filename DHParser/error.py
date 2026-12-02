@@ -348,12 +348,18 @@ class Error:
         if self.line > 0:
             # prefix += "%i:%i: " % (max(self.line, 0), max(self.column, 0))
             prefix += f"{max(self.line, 0)}:{max(self.column, 0)}: "
-        # return prefix + "%s (%i): %s" % (self.severity, self.code, self.message)
-        return prefix + f"{self.severity} ({self.code}): {self.message}"
+        l, c = self.line, self.column
+        postfix = ", ".join(f"{max(rl.line, 0)}:{max(rl.column, 0)}"
+                            for rl in self.related if (rl.line, rl.column) == (l, c))
+        if postfix:
+            postfix = f" Related error location{'s' if len(self.related) > 1 else ''}: " + postfix
+        return ''.join((prefix, f"{self.severity} ({self.code}): {self.message}", postfix))
 
     def __repr__(self):
-        return 'Error("%s", %s, %i, %i, %i, %i)' \
-               % (self.message, repr(self.code), self.pos, self.orig_pos, self.line, self.column)
+        return 'Error("%s", %i, %s, %i, %i, %i, %s, %i, %s)' \
+               % (self.message, self.pos, repr(self.code),
+                  self.line, self.column, self.length,
+                  repr(self.related), self.orig_pos, self.orig_doc)
 
     @property
     def pos(self) -> int:
@@ -498,7 +504,7 @@ SourceLocationAlias = namedtuple('SourceLocationAlias', ['original_name', 'origi
 SourceMapFuncAlias: TypeAlias = Union[Callable[[int], SourceLocationAlias], functools.partial]
 
 
-def add_source_locations(errors: List[Error], source_mapping: SourceMapFuncAlias):
+def add_source_locations(errors: Sequence[Error], source_mapping: SourceMapFuncAlias):
     """Adds (or adjusts) line and column numbers of error messages inplace.
 
     Args:
@@ -518,6 +524,9 @@ def add_source_locations(errors: List[Error], source_mapping: SourceMapFuncAlias
             if err.orig_pos + err.length > lbreaks[-1]:
                 err.length = lbreaks[-1] - err.orig_pos  # err.length should not exceed text length
             err.end_line, err.end_column = line_col(lbreaks, err.orig_pos + err.length)
+    # in case of related errors that are not at the same time original errors
+    for err in errors:
+        add_source_locations(err.related, source_mapping)
 
 
 def canonical_error_strings(errors: List[Error]) -> List[str]:

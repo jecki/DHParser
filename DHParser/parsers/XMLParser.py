@@ -207,6 +207,7 @@ WARNING_INCONSISTENT_EMPTY_TAGS = ErrorCode(205)
 ERROR_TAG_NAME_MISMATCH = ErrorCode(2000)
 ERROR_VALUE_CONSTRAINT_VIOLATION = ErrorCode(2010)
 ERROR_VALIDITY_CONSTRAINT_VIOLATION = ErrorCode(2020)
+ERROR_MISSING_END_TAG = ErrorCode(2030)
 
 
 class XMLTransformer(Compiler):
@@ -347,6 +348,10 @@ class XMLTransformer(Compiler):
         stag = node['STag']
         etag = node.get('ETag', stag)  # in case of malformed XML this could be missing
         tag_name = stag['Name'].content
+
+        if etag is stag:
+            self.tree.new_error(stag['Name'], f'Tag "</{tag_name}>" was never closed',
+                                ERROR_MISSING_END_TAG)
 
         if tag_name != etag['Name'].content:
             l, c = line_col(self.tree.lbreaks, etag['Name'].pos)

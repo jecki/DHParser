@@ -1929,6 +1929,7 @@ class ErrorCatchingNary(NaryParser):
         return -1, Node(ZOMBIE_TAG, '')
 
     def mandatory_violation(self,
+                            sequence_start: cython.int,
                             location: cython.int,
                             failed_on_lookahead: bool,
                             expected: str,
@@ -1942,9 +1943,10 @@ class ErrorCatchingNary(NaryParser):
         This is a helper function that abstracts functionality that is
         needed by the Interleave-parser as well as the Series-parser.
 
-        :param location: the point, where the mandatory violation happened.
-                As usual, the string view represents the remaining text from
-                this point.
+        :param sequence_start: the location where the sequence started
+                in which the mandatory violation occurred.
+        :param location: the point, where the mandatory violation actually
+                occurred.
         :param failed_on_lookahead: True if the violating parser was a
                 Lookahead-Parser.
         :param expected:  the expected (but not found) text at this point.
@@ -2001,7 +2003,8 @@ class ErrorCatchingNary(NaryParser):
             else:
                 error_code = MANDATORY_CONTINUATION_AT_EOF_NON_ROOT
         error = Error(msg, location, error_code,
-                      length=max(self.grammar.ff_pos__ - location, 1))
+                      length=max(self.grammar.ff_pos__ - location, 1),
+                      related = [Error("Start of broken sequence", sequence_start, error_code)])
         grammar.tree__.add_error(err_node, error)
         if reloc >= 0:
             # signal error to tracer directly, because this error is not raised!
@@ -2100,7 +2103,7 @@ class Series(ErrorCatchingNary):
                     lookahead = isinstance(parser, Lookahead) \
                                 or (isinstance(parser, SmartRE) and parser.pattern[0:3] in ("(?=", "(?!"))
                     error, location_ = self.mandatory_violation(
-                        location_, lookahead, parser_str, reloc, node)
+                        location, location_, lookahead, parser_str, reloc, node)
                     # check if parsing of the series can be resumed somewhere
                     if reloc >= 0:
                         nd, location_ = parser(location_)  # try current parser again
@@ -2230,7 +2233,8 @@ class Interleave(ErrorCatchingNary):
                     return None, location
                 reloc, err_node = self.get_reentry_point(location_)
                 expected = ' ° '.join([parser.repr for parser in self.parsers])
-                error, location__ = self.mandatory_violation(location_, False, expected, reloc, err_node)
+                error, location__ = self.mandatory_violation(
+                    location, location_, False, expected, reloc, err_node)
                 results += (err_node,)
                 if reloc < 0:
                     break
