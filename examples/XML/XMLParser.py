@@ -14,11 +14,15 @@ import sys
 from typing import Tuple, List, Union, Any, Optional, Callable, Set, Dict
 
 try:
-    scriptpath = os.path.dirname(__file__)
+    scriptpath = os.path.abspath(os.path.dirname(__file__))
 except NameError:
     scriptpath = ''
 if scriptpath and scriptpath not in sys.path:
     sys.path.append(scriptpath)
+if (i := scriptpath.find('/DHParser/')) >= 0:
+    dhp_path = scriptpath[:i + len('/DHParser')]
+    if dhp_path not in sys.path:  sys.path.append(dhp_path)
+
 
 from DHParser.compile import Compiler, compile_source
 from DHParser.pipeline import full_pipeline, Junction, PseudoJunction, create_preprocess_junction, \
@@ -107,9 +111,9 @@ class XMLGrammar(Grammar):
         syntax_tree = parser(source_code)
     """
     element = Forward()
-    source_hash__ = "361371b7efce5bdd1d4f4530a99cd6cb"
+    source_hash__ = "1ce5849ccd9d2d9d76c1e56beaa66440"
     early_tree_reduction__ = CombinedParser.MERGE_TREETOPS
-    disposable__ = re.compile('(?:tagContent$|XmlPIAtts$|VersionNum$|PubidChars$|NameStartChar$|prolog$|EncName$|PubidCharsSingleQuoted$|Reference$|BOM$|EOF$|CData$|Misc$|NameChars$|CommentChars$)')
+    disposable__ = re.compile('(?:EncName$|tagContent$|BOM$|XmlPIAtts$|CommentChars$|PubidCharsSingleQuoted$|CData$|EOF$|prolog$|Reference$|VersionNum$|NameStartChar$|Misc$|PubidChars$|NameChars$)')
     static_analysis_pending__ = []  # type: List[bool]
     parser_initialization__ = ["upon instantiation"]
     error_messages__ = {'tagContent': [('', "syntax error in tag-name of opening or empty tag:  {1}")],
@@ -168,10 +172,12 @@ class XMLGrammar(Grammar):
     content = Series(Option(CharData), ZeroOrMore(Series(Alternative(element, Reference, CDSect, PI, Comment), Option(CharData))))
     Misc = Series(dwsp__, OneOrMore(Alternative(Series(Comment, dwsp__), Series(StyleSheetPI, dwsp__), Series(XmlModelPI, dwsp__), Series(UnknownXmlPI, dwsp__), Series(PI, dwsp__))))
     Attribute = Series(Name, dwsp__, Drop(Text('=')), dwsp__, AttValue, mandatory=2)
-    ETag = Series(Drop(Text('</')), Name, dwsp__, Drop(Text('>')), mandatory=1)
-    tagContent = Series(SmartRE(f'(?![/!?])', '!/[\\/!?]/'), Name, ZeroOrMore(Series(dwsp__, Attribute)), dwsp__, SmartRE(f'(?=>|/>)', "&'>'|'/>'"), mandatory=1)
+    TagName = Capture(Synonym(Name), zero_length_warning=True)
+    ETag = Series(Drop(Text('</')), Pop(TagName), dwsp__, Drop(Text('>')), mandatory=1)
+    tagContent = Series(SmartRE(f'(?![/!?])', '!/[\\/!?]/'), TagName, ZeroOrMore(Series(dwsp__, Attribute)), dwsp__, SmartRE(f'(?=>|/>)', "&'>'|'/>'"), mandatory=1)
     STag = Series(Drop(Text('<')), tagContent, Drop(Text('>')))
-    emptyElement = Series(Drop(Text('<')), tagContent, Drop(Text('/>')))
+    emptyTagContent = Series(SmartRE(f'(?![/!?])', '!/[\\/!?]/'), Name, ZeroOrMore(Series(dwsp__, Attribute)), dwsp__, SmartRE(f'(?=>|/>)', "&'>'|'/>'"), mandatory=1)
+    emptyElement = Series(Drop(Text('<')), emptyTagContent, Drop(Text('/>')))
     BOM = Drop(RegExp('[\\ufeff]|[\\ufffe]|[\\u0000feff]|[\\ufffe0000]'))
     ExternalID = Alternative(Series(Drop(Text('SYSTEM')), dwsp__, SystemLiteral, mandatory=1), Series(Drop(Text('PUBLIC')), dwsp__, PubidLiteral, dwsp__, SystemLiteral, mandatory=1))
     doctypedecl = Series(Drop(Text('<!DOCTYPE')), dwsp__, Name, Option(Series(dwsp__, ExternalID)), dwsp__, Drop(Text('>')), mandatory=2)
@@ -252,7 +258,7 @@ class XMLTransformer(Compiler):
         attributes = collections.OrderedDict()
         for node in node_sequence:
             if node.name in ("Attribute", "PseudoAtt"):
-                assert node[0].name == "Name", node.as_sexpr()
+                assert node[0].name == 'Name', node.as_sexpr()
                 # assert node[1].name in ("AttValue", "PseudoAttValue"), node.as_sxpr()
                 attributes[node[0].content] = node[1].content.replace('\n', '')
         return attributes
@@ -319,7 +325,7 @@ class XMLTransformer(Compiler):
         return node
 
     def on_UnknownXmlPI(self, node) -> Node:
-        node.name = f'?xml-{node["Name"].content}'
+        node.name = f'?xml-{node['Name'].content}'
         node = self.XmlPI(node)
         return node
 
@@ -363,17 +369,17 @@ class XMLTransformer(Compiler):
                 return node[0]
         stag = node['STag']
         etag = node.get('ETag', stag)  # in case of malformed XML this could be missing
-        tag_name = stag['Name'].content
+        tag_name = stag['TagName'].content
 
         if etag is stag:
             self.tree.new_error(stag['Name'], f'Tag "</{tag_name}>" was never closed',
                                 ERROR_MISSING_END_TAG)
 
-        if tag_name != etag['Name'].content:
-            l, c = line_col(self.tree.lbreaks, etag['Name'].pos)
-            self.tree.new_error(stag['Name'],
+        if tag_name != etag['TagName'].content:
+            l, c = line_col(self.tree.lbreaks, etag['TagName'].pos)
+            self.tree.new_error(stag['TagName'],
                                 f'Starting tag name "{tag_name}" does not match ending '
-                                f'tag name "{etag["Name"].content}" at {l}:{c}',
+                                f'''tag name "{etag['TagName'].content}" at {l}:{c}''',
                                 ERROR_TAG_NAME_MISMATCH)
 
         if tag_name in self.tree.empty_tags \
@@ -688,7 +694,7 @@ if __name__ == "__main__":
         elif args.tree:  outfmt = 'tree'
         elif args.json:  outfmt = 'json'
         else:  outfmt = 'default'
-        if outfmt == 'xml' and get_config_value('XML.preserve_whitespace', False):
-            print(result.as_xml(inline_tags={result.name}))
-        else:
-            print(result.serialize(how=outfmt) if isinstance(result, Node) else result)
+        # if outfmt == 'xml' and get_config_value('XML.preserve_whitespace', False):
+        #     print(result.as_xml(inline_tags={result.name}))
+        # else:
+        #     print(result.serialize(how=outfmt) if isinstance(result, Node) else result)

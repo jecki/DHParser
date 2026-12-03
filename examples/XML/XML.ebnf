@@ -64,10 +64,12 @@ ExternalID      = 'SYSTEM' §~ SystemLiteral
 
 
 element         = emptyElement | STag §content ETag
-emptyElement    = '<' tagContent '/>'
+emptyElement    = '<' emptyTagContent '/>'
+emptyTagContent = !/[\/!?]/ §Name { ~ Attribute } ~ &('>'|'/>')
 STag            = '<' tagContent '>'
-tagContent      = !/[\/!?]/ §Name { ~ Attribute } ~ &('>'|'/>')
-ETag            = '</' §Name ~ '>'
+tagContent      = !/[\/!?]/ §TagName { ~ Attribute } ~ &('>'|'/>')
+ETag            = '</' §::TagName ~ '>'
+TagName         = Name
 
 Attribute       = Name ~ §'=' ~ AttValue
 PseudoAtt	    = Name ~ §"=" ~ PseudoAttValue

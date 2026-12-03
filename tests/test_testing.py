@@ -668,7 +668,7 @@ class TestConfigSwitch:
 AST_serialization: "SXML2"
     
 [match:document]
-M1: "The little dog jumped over the hedge"""
+M1: 'The little dog jumped over the hedge'"""
 
     def setup_class(self):
         self.save_dir = os.getcwd()

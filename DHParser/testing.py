@@ -811,7 +811,7 @@ def grammar_unit(test_unit, parser_factory, transformer_factory, report='REPORT'
                               '\n\tExpr.:  %s\n\t%s' %
                               (test_name, parser_name, md_codeblock(test_code),
                                '\n'.join(str(m) for m in errors)))
-            if 'AST' in tests or report or transformation_stages or show:
+            elif 'AST' in tests or report or transformation_stages or show:
                 ast = copy.deepcopy(cst) if 'CST' in tests or str(test_name).find('*') >= 0 \
                       else cst
                 old_errors = set(ast.errors)
