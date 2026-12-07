@@ -108,16 +108,21 @@ class TestContentMapping:
         assert path2[-1].content == "Ein "
         assert path3[-1].content == " am Meer"
 
-    def test_ignore_and_markup(self):
+    def test_ignore_and_markup_edge_case(self):
         xml = """<text>Graf <persName>Dracula</persName> ist ein Vamir. Alle fürchten sich vor Dracula, nur der Dracula kann nichts dafür.</text>"""
         tree = parse_xml(xml)
         cm = ContentMapping(tree, ignore="persName")
+        assert cm.content == "Graf  ist ein Vamir. Alle fürchten sich vor Dracula, nur der Dracula kann nichts dafür."
         rx = re.compile(r'Dracula')
+        L = len(cm.content)
         match = rx.search(cm.content)
         while match:
             cm.markup(match.start(), match.end(), 'persName')
+            assert len(cm.content) < L
+            L = len(cm.content)
             match = rx.search(cm.content)
         assert tree.as_xml(inline_tags={'text'}) == "<text>Graf <persName>Dracula</persName> ist ein Vamir. Alle fürchten sich vor <persName>Dracula</persName>, nur der <persName>Dracula</persName> kann nichts dafür.</text>"
+
 
 class TestMarkupInsertion:
     testdata_1 = '<document>In Charlot<lb/>tenburg steht ein Schloss.</document>'
