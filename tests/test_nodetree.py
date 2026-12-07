@@ -278,7 +278,6 @@ class TestParseXML:
         assert root.as_xml() == XML_EXAMPLE[XML_EXAMPLE.find('\n') + 1:]
 
 
-
 class TestParseJSON:
     tree = parse_sxpr('(a (b ä) (d (e ö) (h über)))').with_pos(0)
     d = tree.pick('d')

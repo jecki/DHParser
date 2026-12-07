@@ -829,6 +829,7 @@ class Node:  # (collections.abc.Sized): Base class omitted for cython-compatibil
                 "require any initialization!")
         return self._pos
 
+
     def with_pos(self, pos: cython.int) -> Node:
         """
         Initializes the node's position value. Usually, the parser takes
@@ -3544,9 +3545,21 @@ def parse_xml(xml: Union[str, StringView],
         the closing tag.
         """
         match = s.match(RX_XML_CLOSING_TAG)
-        assert match, 'XML-closing-tag expected, but found: ' + s[:20]
-        tagname = match.groupdict()['tagname']
-        return s[s.index(match.end()):], tagname
+        if match:
+            tagname = match.groupdict()['tagname']
+            return s[s.index(match.end()):], tagname
+        elif strict_mode:
+            raise ValueError(
+                f'{get_pos_str(s)} XML-closing-tag expected, but found: {s[:20]} '
+                f' Use parse_xml(..., strict_mode=False) to suppress this error,'
+                f' but do not expect useful results if you do!')
+        else:
+            # snippet = s[:20]
+            # if s.strip():
+            #     print(f'{get_pos_str(s)} XML-closing-tag expected, but found: {s[:20]}')
+            # else:
+            #     print(f'{get_pos_str(s)} Missing XML-closing-tag!')
+            return s, '?'
 
     def parse_leaf_content(s: StringView) -> Tuple[StringView, StringView]:
         """
@@ -3554,9 +3567,9 @@ def parse_xml(xml: Union[str, StringView],
         closing or solitary tag is reached.
         """
         i = 0
-        while s[i] != "<":  # or s[max(0, i - 1)] == "\\":
+        if s[i] != "<":
             i = s.find("<", i + 1)
-            assert i > 0
+            if i < 0:  i = len(s)
         return s[i:], s[:i]
 
     def parse_full_content(s: StringView) -> Tuple[StringView, Node]:
@@ -3577,10 +3590,6 @@ def parse_xml(xml: Union[str, StringView],
                         f' Avoid listing these tags in the empty_tags-parameter of the '
                         f' Node.as_xml()-function or serialization will fail.')
                     dual_use_notified.add(tagname)
-                    # raise ValueError(get_pos_str(substring) +
-                    #     f' "{tagname}" is used as empty as well as non-empty element!'
-                    #     f' This can cause errors when re-serializing data as XML!'
-                    #     f' Use parse_xml(..., strict_mode=False) to suppress this error!')
                 non_empty_tags.remove(tagname)
             out_empty_tags.add(tagname)
         else:
@@ -3590,10 +3599,6 @@ def parse_xml(xml: Union[str, StringView],
                         f' "{tagname}" is used as empty as well as non-empty element!'
                         f' This can cause errors when re-serializing data as XML!')
                     dual_use_notified.add(tagname)
-                    # raise ValueError(get_pos_str(substring) +
-                    #     f' "{tagname}" is used as empty as well as non-empty element!'
-                    #     f' This can cause errors when re-serializing data as XML!'
-                    #     f' Use parse_xml(..., strict_mode=False) to suppress this error!')
             else:
                 non_empty_tags.add(tagname)
             while s and not s[:2] == "</":
@@ -3615,7 +3620,10 @@ def parse_xml(xml: Union[str, StringView],
                         f'{get_pos_str(substring)} - {get_pos_str(s)}'
                         f' Tag-name mismatch: <{tagname}>...</{closing_tagname}>!'
                         f' Use parse_xml(..., strict_mode=False) to suppress this error,'
-                        f' but do not expect sound results if you do!')
+                        f' but do not expect useful results if you do!')
+                elif closing_tagname == '?':
+                    print(f'{get_pos_str(substring)} - {get_pos_str(s)}'
+                          f' Closing tag missing for <{tagname}>!')
                 else:
                     print(f'{get_pos_str(substring)} - {get_pos_str(s)}'
                           f' Tag-name mismatch: <{tagname}>...</{closing_tagname}>!')

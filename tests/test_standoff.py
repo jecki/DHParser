@@ -92,6 +92,33 @@ class TestSplitMethod:
         assert parts[2].as_sxpr() == '(A (B (D "456")) (E "789") (N))'
 
 
+class TestContentMapping:
+    def test_get_path(self):
+        xml = "<text>Ein <haus>Haus</haus> am Meer</text>"
+        tree = parse_xml(xml)
+        cm = ContentMapping(tree)
+        start_pos = cm.content.find('Haus')
+        end_pos = start_pos + 4
+        path1 = cm.get_path(start_pos, left_biased=False)
+        path2 = cm.get_path(start_pos, left_biased=True)
+        path3 = cm.get_path(end_pos, left_biased=False)
+        path4 = cm.get_path(end_pos, left_biased=True)
+        assert path1[-1].content == "Haus"
+        assert path4[-1].content == "Haus"
+        assert path2[-1].content == "Ein "
+        assert path3[-1].content == " am Meer"
+
+    def test_ignore_and_markup(self):
+        xml = """<text>Graf <persName>Dracula</persName> ist ein Vamir. Alle fürchten sich vor Dracula, nur der Dracula kann nichts dafür.</text>"""
+        tree = parse_xml(xml)
+        cm = ContentMapping(tree, ignore="persName")
+        rx = re.compile(r'Dracula')
+        match = rx.search(cm.content)
+        while match:
+            cm.markup(match.start(), match.end(), 'persName')
+            match = rx.search(cm.content)
+        assert tree.as_xml(inline_tags={'text'}) == "<text>Graf <persName>Dracula</persName> ist ein Vamir. Alle fürchten sich vor <persName>Dracula</persName>, nur der <persName>Dracula</persName> kann nichts dafür.</text>"
+
 class TestMarkupInsertion:
     testdata_1 = '<document>In Charlot<lb/>tenburg steht ein Schloss.</document>'
     testdata_2 = '''<document>

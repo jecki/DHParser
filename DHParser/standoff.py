@@ -69,10 +69,6 @@ __all__ = ('Range',
            'insert_node',
            'split',  # deprecated!
            'split_node',
-           # 'deep_split',
-           # 'full_split',
-           # 'can_split',
-           # 'leaf_paths',
            'reset_chain_ID',
            'split_tree_if',
            'split_tree',
@@ -82,6 +78,7 @@ __all__ = ('Range',
            'DEFAULT_START_INDEX_SENTINEL',
            'LocationInfo',
            'NodeLocation',
+           'EmptyContentMappingError',
            'ContentMapping',
            'SerPart',
            'SerLocation',
@@ -1179,6 +1176,10 @@ class NodeLocation(NamedTuple):
     __moddule__ = __name__  # required for cython/pickle compatibility
 
 
+class EmptyContentMappingError(ValueError):
+    pass
+
+
 DEFAULT_START_INDEX_SENTINEL = -2 ** 30
 
 
@@ -1309,8 +1310,6 @@ class ContentMapping:
         """Generates the string content, list of positions and list of paths
         for the given origin taking into account ``self.select_func`` and
         ``self.ignore_func`` as constraints."""
-        if self.ignore_func([origin]):
-            return '', [], []
         pos = 0
         content_list = []
         path_list = []
@@ -1785,14 +1784,14 @@ class ContentMapping:
 
         stump = start_path[:i]
         content, offsets, paths = self._generate_mapping(common_ancestor, stump)
-        assert offsets[0] == 0
+        # assert offsets[0] == 0
         start_pos = self._pos_list[first_index]
-        end_pos = self._pos_list[last_index] + paths[-1][-1].strlen()
+        end_pos = self._pos_list[last_index] + (paths[-1][-1].strlen() if paths else 0)
         offsets = [offset + start_pos for offset in offsets]
         if stump:  paths = [stump + path for path in paths]
 
         off_head = self._pos_list[:first_index]
-        followup_offset = offsets[-1] + paths[-1][-1].strlen()
+        followup_offset = (offsets[-1] + paths[-1][-1].strlen()) if offsets else -1
         if last_index < len(self._pos_list) - 1 and followup_offset != self._pos_list[last_index + 1]:
             shift = followup_offset - self._pos_list[last_index + 1]
             off_tail = [offset + shift for offset in self._pos_list[last_index + 1:]]
@@ -1813,6 +1812,10 @@ class ContentMapping:
         self._path_list.extend(path_head)
         self._path_list.extend(paths)
         self._path_list.extend(path_tail)
+
+        if len(self._path_list) == 0:
+            raise EmptyContentMappingError(
+                "Empty Content Mapping! No path elements left after (re)building mapping.")
 
         self._path_str_cache = dict()  # clear path-string-cache
 
