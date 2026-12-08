@@ -235,7 +235,10 @@ def grammar_changed(grammar_class, grammar_source: str) -> bool:
                           pycode[m.span()[1]:])
             if m is None:
                 return False
-            return not (m.groups() and m.groups()[-1] == chksum)
+            if not m.groups():
+                return True
+            hash_value = m.groups()[-1]
+            return hash_value != chksum
         else:
             return True
     else:

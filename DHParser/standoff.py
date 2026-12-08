@@ -1786,7 +1786,8 @@ class ContentMapping:
         content, offsets, paths = self._generate_mapping(common_ancestor, stump)
         # assert offsets[0] == 0
         start_pos = self._pos_list[first_index]
-        end_pos = self._pos_list[last_index] + (paths[-1][-1].strlen() if paths else 0)
+        # end_pos = self._pos_list[last_index] + (paths[-1][-1].strlen() if paths else 0)
+        end_pos = start_pos + len(content)
         offsets = [offset + start_pos for offset in offsets]
         if stump:  paths = [stump + path for path in paths]
 
