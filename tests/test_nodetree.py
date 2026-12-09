@@ -35,6 +35,7 @@ from DHParser.nodetree import Node, RootNode, parse_sxpr, parse_xml, flatten_sxp
     prev_path, ContentMapping, select_path_if, pick_path, LEAF_PATH, content_of, strlen_of, \
     parse_sxml, reflow_as_oneliner, has_token, eq_tokens, \
     add_class, has_class, remove_class, HTML_EMPTY_TAGS, get_next_leaf
+from DHParser.parsers import parse_XML
 from DHParser.pipeline import create_parser_junction, Junction, PseudoJunction
 from DHParser.transform import traverse, reduce_single_child, remove_brackets, \
     replace_by_single_child, flatten, remove_empty, remove_whitespace, TransformerFunc, \
@@ -1541,6 +1542,28 @@ class TestReflow:
       schlagen.</p>
   </div>
 </body>"""
+
+    def test_lb_formatting(self):
+        xml = """<doc>
+            <p>
+            Wer reitet so spät durch Nacht und Wind<lb/>
+            Es ist der Vater mit seinem Kind<lb/>
+            Er hat den Knaben wohl in dem Arm,<lb/>
+            Er fasst ihn sicher, er hält ihn warm.<lb/>
+            </p>
+        </doc>"""
+        tree = parse_XML(xml)
+        assert tree.as_xml(inline_tags={'doc'}) == """<doc>
+            <p>
+            Wer reitet so spät durch Nacht und Wind<lb/>
+            Es ist der Vater mit seinem Kind<lb/>
+            Er hat den Knaben wohl in dem Arm,<lb/>
+            Er fasst ihn sicher, er hält ihn warm.<lb/>
+            </p>
+        </doc>"""
+        assert tree.as_xml(inline_tags={'doc'}, reflow_col=100) == \
+        ("<doc> <p> Wer reitet so spät durch Nacht und Wind<lb/> Es ist der Vater mit seinem Kind<lb/> Er hat\n"
+         "  den Knaben wohl in dem Arm,<lb/> Er fasst ihn sicher, er hält ihn warm.<lb/> </p> </doc>")
 
 
 

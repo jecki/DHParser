@@ -3446,7 +3446,7 @@ def parse_xml(xml: Union[str, StringView],
               strict_mode: bool = True) -> RootNode:
     """
     Generates a tree of nodes from a (Pseudo-)XML-source. This
-    simplified XML-parser only parses the XML-content, processing
+    simplified XML-parser only parses the XML-content. Processing
     instructions, document-type definitions, etc. will be ignored.
     The source-document should not contain embedded DTDs or CData-sections,
     as the outcome is undefined, i.e. either an error will be raised or the
@@ -3554,11 +3554,6 @@ def parse_xml(xml: Union[str, StringView],
                 f' Use parse_xml(..., strict_mode=False) to suppress this error,'
                 f' but do not expect useful results if you do!')
         else:
-            # snippet = s[:20]
-            # if s.strip():
-            #     print(f'{get_pos_str(s)} XML-closing-tag expected, but found: {s[:20]}')
-            # else:
-            #     print(f'{get_pos_str(s)} Missing XML-closing-tag!')
             return s, '?'
 
     def parse_leaf_content(s: StringView) -> Tuple[StringView, StringView]:
