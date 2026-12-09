@@ -3443,7 +3443,8 @@ def parse_xml(xml: Union[str, StringView],
               string_tag: str = TOKEN_PTYPE,
               ignore_pos: bool = False,
               out_empty_tags: Set[str] = EMPTY_SET_SENTINEL,
-              strict_mode: bool = True) -> RootNode:
+              strict_mode: bool = True,
+              keep_formatting: bool = False) -> RootNode:
     """
     Generates a tree of nodes from a (Pseudo-)XML-source. This
     simplified XML-parser only parses the XML-content. Processing
@@ -3452,6 +3453,11 @@ def parse_xml(xml: Union[str, StringView],
     as the outcome is undefined, i.e. either an error will be raised or the
     returned tree will contain (possibly inconclusive) fragments of these
     parts.
+
+    By default, parse_xml ignores formatting whitespace when
+    reading XML based on a simple heuristic: If the two tags are
+    only separated by whitespace and this whitespace contains at
+    least one newline character, it will be ignored.
 
     For a more precise XML parser which conforms to the
     `W3C-XML-specification <https://www.w3.org/TR/xml/>`_, use
@@ -3469,6 +3475,10 @@ def parse_xml(xml: Union[str, StringView],
     :param strict_mode: If True, errors are raised if XML
         contains stylistic or interoperability errors, like using one
         and the same tag-name for empty and non-empty tags, for example.
+    :param keep_formatting: If True, linefeeds+whitespace between tags
+        will be preserved in the resulting XML-string. If False, these
+        are considered as semantically irrelevant formatting whitespace
+        and elminated.
     """
     assert isinstance(xml, (str, StringView))
     xml = StringView(str(xml))
@@ -3598,7 +3608,8 @@ def parse_xml(xml: Union[str, StringView],
                 non_empty_tags.add(tagname)
             while s and not s[:2] == "</":
                 s, leaf = parse_leaf_content(s)
-                if leaf and (leaf.find('\n') < 0 or not leaf.match(RX_WHITESPACE_TAIL)):
+                if leaf and (keep_formatting or leaf.find('\n') < 0
+                             or not leaf.match(RX_WHITESPACE_TAIL)):
                     res.append(Node(string_tag, leaf))
                 if s[:1] == "<":
                     if s[:4] == '<!--':

@@ -1552,15 +1552,15 @@ class TestReflow:
             Er fasst ihn sicher, er hält ihn warm.<lb/>
             </p>
         </doc>"""
+        # parse_xml considers linefeeds+whitespace between tags
+        # as merely formatting whitespace and eliminates them
+        tree = parse_xml(xml)
+        assert tree.as_xml(inline_tags={'doc'}) != xml
+        tree = parse_xml(xml, keep_formatting=True)
+        assert tree.as_xml(inline_tags={'doc'}) == xml
+        # parse_XML does not eliminate linefeeds+whitespace between tags
         tree = parse_XML(xml)
-        assert tree.as_xml(inline_tags={'doc'}) == """<doc>
-            <p>
-            Wer reitet so spät durch Nacht und Wind<lb/>
-            Es ist der Vater mit seinem Kind<lb/>
-            Er hat den Knaben wohl in dem Arm,<lb/>
-            Er fasst ihn sicher, er hält ihn warm.<lb/>
-            </p>
-        </doc>"""
+        assert tree.as_xml(inline_tags={'doc'}) == xml
         assert tree.as_xml(inline_tags={'doc'}, reflow_col=100) == \
         ("<doc> <p> Wer reitet so spät durch Nacht und Wind<lb/> Es ist der Vater mit seinem Kind<lb/> Er hat\n"
          "  den Knaben wohl in dem Arm,<lb/> Er fasst ihn sicher, er hält ihn warm.<lb/> </p> </doc>")
