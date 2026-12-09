@@ -3484,6 +3484,7 @@ def parse_xml(xml: Union[str, StringView],
     xml = StringView(str(xml))
     non_empty_tags: Set[str] = set()
     dual_use_notified: Set[str] = set()
+    L = len(xml)
 
     if out_empty_tags is EMPTY_SET_SENTINEL:
         out_empty_tags = set()
@@ -3582,7 +3583,7 @@ def parse_xml(xml: Union[str, StringView],
         Parses the full content of a tag, starting right at the beginning
         of the opening tag and ending right after the closing tag.
         """
-        nonlocal non_empty_tags, dual_use_notified
+        nonlocal L, non_empty_tags, dual_use_notified
         res = []  # type: List[Node]
         substring = s
         s, tagname, attrs, solitary = parse_opening_tag(s)
@@ -3610,7 +3611,7 @@ def parse_xml(xml: Union[str, StringView],
                 s, leaf = parse_leaf_content(s)
                 if leaf and (keep_formatting or leaf.find('\n') < 0
                              or not leaf.match(RX_WHITESPACE_TAIL)):
-                    res.append(Node(string_tag, leaf))
+                    res.append(Node(string_tag, leaf).with_pos(L - len(s) - len(leaf)))
                 if s[:1] == "<":
                     if s[:4] == '<!--':
                         s = skip_comment(s)
@@ -3644,6 +3645,8 @@ def parse_xml(xml: Union[str, StringView],
         if not ignore_pos and '_pos' in attrs:
             node._pos = int(attrs['_pos'])
             del attrs['_pos']
+        else:
+            node._pos = L - len(substring)
         if attrs:
             node.attr.update(attrs)
         return s, node

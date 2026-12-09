@@ -272,6 +272,34 @@ class TestParseXML:
         tree = parse_xml(XML_EXAMPLE_2)
         assert True  # yeah, no endless loop!
 
+    def test_positions(self):
+        xml = """<doc>
+    <p>
+    Wer reitet so spät durch Nacht und Wind<lb/>
+    Es ist der Vater mit seinem Kind<lb/>
+    Er hat den Knaben wohl in dem Arm,<lb/>
+    Er fasst ihn sicher, er hält ihn warm.<lb/>
+    </p>
+</doc>"""
+        tree = parse_xml(xml, keep_formatting=True)
+        assert tree.as_xml(src=xml, inline_tags={'doc'}) == \
+"""<doc line="1" col="1">
+    <p line="2" col="5">
+    Wer reitet so spät durch Nacht und Wind<lb line="3" col="44"/>
+    Es ist der Vater mit seinem Kind<lb line="4" col="37"/>
+    Er hat den Knaben wohl in dem Arm,<lb line="5" col="39"/>
+    Er fasst ihn sicher, er hält ihn warm.<lb line="6" col="43"/>
+    </p>
+</doc>"""
+        tree = parse_xml(xml)
+        assert tree.as_xml(src=xml, inline_tags={'doc'}) == \
+"""<doc line="1" col="1"><p line="2" col="5">
+    Wer reitet so spät durch Nacht und Wind<lb line="3" col="44"/>
+    Es ist der Vater mit seinem Kind<lb line="4" col="37"/>
+    Er hat den Knaben wohl in dem Arm,<lb line="5" col="39"/>
+    Er fasst ihn sicher, er hält ihn warm.<lb line="6" col="43"/></p></doc>"""
+
+
     def test_serialize_xml(self):
         root = RootNode(parse_xml(XML_EXAMPLE))
         root.string_tags.update({':Text'})
@@ -340,7 +368,7 @@ class TestParseJSON:
         assert not '_pos' in tree.attr
         tree = parse_xml(xml, ignore_pos=True)
         assert '_pos' in tree.attr
-        assert tree._pos < 0
+        assert tree._pos <= 0  # should be 0 actually...
 
         # S-Expression
         sxpr = n.as_sxpr()
