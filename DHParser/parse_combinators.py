@@ -48,7 +48,7 @@ from DHParser.error import Error, ErrorCode, MANDATORY_CONTINUATION, \
     INFINITE_LOOP_WARNING, REDUNDANT_PARSER_WARNING
 from DHParser.parse_base import Parser, LeafParser, copy_parser_base_attrs, ParsingResult, \
     NoMemoizationParser, Drop, get_parser_placeholder, is_parser_placeholder, \
-    is_grammar_placeholder, ParseFunc
+    is_grammar_placeholder, ParseFunc, BoundParseFunc
 from DHParser.parse_error import ParserError, reentry_point
 from DHParser.parse_grammar import Grammar, AnalysisError, dsl_error, is_disposable, \
     UninitializedError
@@ -58,7 +58,7 @@ from DHParser.nodetree import Node, FrozenNode, WHITESPACE_PTYPE, \
     KEEP_COMMENTS_PTYPE, TOKEN_PTYPE, MIXED_CONTENT_TEXT_PTYPE, ZOMBIE_TAG, EMPTY_NODE, \
     EMPTY_PTYPE
 from DHParser.toolkit import escape_ctrl_chars, re, matching_brackets, \
-    abbreviate_middle, TypeAlias, List, Tuple, Any, \
+    abbreviate_middle, TypeAlias, List, Tuple, Any, Set, MutableSet, \
     FrozenSet, Dict, INFINITE, LazyRE
 
 try:
@@ -2062,7 +2062,7 @@ class Series(ErrorCatchingNary):
         if mandatory >= len(self.parsers):
             self._parse_proxy = self._quick_parse
 
-    def set_proxy(self, proxy: Optional[ParseFunc]):
+    def set_proxy(self, proxy: Union[ParseFunc, BoundParseFunc, None]):
         if self.mandatory >= len(self.parsers) and proxy is None:
             self._parse_proxy = self._quick_parse
         else:
@@ -2822,7 +2822,7 @@ class ForwardBase(UnaryParser):
         # and raise a RecursionError
         return self.parser(location)
 
-    def set_proxy(self, proxy: Optional[ParseFunc]):
+    def set_proxy(self, proxy: Union[ParseFunc, BoundParseFunc, None]):
         """"set_proxy" has no effects on Forward-objects!"""
         return
 
@@ -3067,7 +3067,7 @@ class Forward(ForwardBase):
     def _parse(self, location: cython.int) -> ParsingResult:
         return self.parser(location)
 
-    def set_proxy(self, proxy: Optional[ParseFunc]):
+    def set_proxy(self, proxy: Union[ParseFunc, BoundParseFunc, None]):
         super(Forward, self).set_proxy(proxy)
         # if proxy is None:
         #     self.set_fwtracer(nil_tracer, nil_tracer, nil_tracer, nil_tracer)

@@ -1894,7 +1894,7 @@ def submit_wrapper(fn, pid, args=(), kwargs={}):
     return fn(*args, **kwargs)
 
 
-def mapped_wrapper(*args, fn=None, pid=''):
+def mapped_wrapper(*args, fn, pid=''):
     if CONFIG_PRESET['main_pid']:
         assert CONFIG_PRESET['main_pid'] == pid
     else:

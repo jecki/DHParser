@@ -1288,7 +1288,7 @@ def collapse_children_if(path: Path,
     node.result = tuple(result)
 
 
-def fuse_anonymous_leaves(result: list[Node]) -> list[Node, ...]:
+def fuse_anonymous_leaves(result: list[Node]) -> list[Node]:
     """Merges all anonymous leave nodes and returns a list of the
     merged nodes, e.g.::
 

@@ -2263,7 +2263,7 @@ class LocalContentMapping(ContentMapping):
         self.local_path_list, self.local_pos_list = \
             self._gen_local_path_and_pos_list(self.first_index, self.last_index)
 
-    def rebuild_mapping(self, start_pos: int, end_pos: int):
+    def rebuild_mapping(self, start_pos: int = -1, end_pos: int = -1):
         super().rebuild_mapping(start_pos + self.pos_offset, end_pos + self.pos_offset)
 
     def insert_node(self, pos: int, node: Node, left_biased: bool = False) -> NodeLocation:
