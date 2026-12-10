@@ -35,7 +35,8 @@ import os
 from typing import Union, Optional, Callable, Tuple, List, Dict, Any, \
     NamedTuple
 
-from DHParser.error import Error, add_source_locations
+from DHParser.error import Error, add_source_locations, SourceLocation, \
+    SourceMapFunc
 from DHParser.stringview import StringView
 from DHParser.toolkit import re, TypeAlias, LazyRE, deprecated
 
@@ -55,9 +56,7 @@ __all__ = ('RX_TOKEN_NAME',
            'Tokenizer',
            'make_token',
            'strip_tokens',
-           'SourceLocation',
            'SourceMap',
-           'SourceMapFunc',
            'gen_neutral_srcmap_func',
            'apply_src_mappings',
            'nil_preprocessor',
@@ -96,22 +95,6 @@ class IncludeInfo(NamedTuple):
 def has_includes(sm: SourceMap) -> bool:
     return any(fname != sm.original_name for fname in sm.file_names)
 
-class SourceLocation(NamedTuple):
-    """A particular location in the original, not preprocessed source code.
-
-    :ivar original_name: The original source filename. If the document is composed of
-        a master file and (possibly nested) includes this will be the name of the file
-        that the position is related to.
-    :ivar original_text: The original, i.e. not yet preprocessed text-content of the
-        file the position relates to.
-    :ivar pos: The location within original_text.
-    """
-    original_name: str          # the file name (or path or uri) of the source code
-    original_text: Union[str, StringView]  # the source code itself
-    pos: int                    # a position within the code
-    __module__ = __name__       # needed for cython compatibility
-
-SourceMapFunc: TypeAlias = Union[Callable[[int], SourceLocation], functools.partial]
 
 class PreprocessorResult(NamedTuple):
     original_text: Union[str, StringView]

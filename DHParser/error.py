@@ -54,11 +54,11 @@ or meta-data sections). For this purpose module error also provides
 
 from __future__ import annotations
 
-from collections import namedtuple
 import functools
 import os
-from typing import Iterable, Iterator, Union, Dict, List, Sequence, Callable
+from typing import Iterable, Iterator, Union, List, Sequence, Callable, NamedTuple
 
+from DHParser.stringview import StringView
 from DHParser.toolkit import linebreaks, line_col, is_filename, TypeAlias
 
 
@@ -70,6 +70,8 @@ __all__ = ('ErrorCode',
            'error_category',
            'has_errors',
            'only_errors',
+           'SourceLocation',
+           'SourceMapFunc',
            'add_source_locations',
            'canonical_error_strings',
            'NO_ERROR',
@@ -497,14 +499,26 @@ def only_errors(messages: Iterable[Error], level: ErrorCode = ERROR) -> Iterator
 #
 #######################################################################
 
-# See preprocess.py for the real definitions of SourceLocation and
-# SourceMapFunc! The alias-definitions only serve to avoid a mutual
-# import-dependency between preprocess.py and error.py
-SourceLocationAlias = namedtuple('SourceLocationAlias', ['original_name', 'original_text', 'pos'], module=__name__)
-SourceMapFuncAlias: TypeAlias = Union[Callable[[int], SourceLocationAlias], functools.partial]
+
+class SourceLocation(NamedTuple):
+    """A particular location in the original, not preprocessed source code.
+
+    :ivar original_name: The original source filename. If the document is composed of
+        a master file and (possibly nested) includes this will be the name of the file
+        that the position is related to.
+    :ivar original_text: The original, i.e. not yet preprocessed text-content of the
+        file the position relates to.
+    :ivar pos: The location within original_text.
+    """
+    original_name: str          # the file name (or path or uri) of the source code
+    original_text: Union[str, StringView]  # the source code itself
+    pos: int                    # a position within the code
+    __module__ = __name__       # needed for cython compatibility
+
+SourceMapFunc: TypeAlias = Union[Callable[[int], SourceLocation], functools.partial]
 
 
-def add_source_locations(errors: Sequence[Error], source_mapping: SourceMapFuncAlias):
+def add_source_locations(errors: Sequence[Error], source_mapping: SourceMapFunc):
     """Adds (or adjusts) line and column numbers of error messages inplace.
 
     Args:

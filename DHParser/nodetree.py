@@ -2888,9 +2888,9 @@ class RootNode(Node):
         if node is self:  return   # happens if you initialize a RootNode with a RootNode, see __new__ above
         super().__init__('__not_yet_ready__', '')
         self.errors: List[Error] = []
-        self._error_set: Set[Error] = set()
+        self._error_set: MutableSet[Error] = set()
         self.error_nodes: Dict[int, List[Error]] = dict()   # id(node) -> error list
-        self.error_positions: Dict[int, Set[int]] = dict()  # pos -> set of id(node)
+        self.error_positions: Dict[int, MutableSet[int]] = dict()  # pos -> set of id(node)
         self.error_flag: ErrorCode = ErrorCode(0)
         self.source: Union[str, StringView] = source
         self.lbreaks: List[int] = linebreaks(source)
@@ -3483,8 +3483,8 @@ def parse_xml(xml: Union[str, StringView],
     """
     assert isinstance(xml, (str, StringView))
     xml = StringView(str(xml))
-    non_empty_tags: Set[str] = set()
-    dual_use_notified: Set[str] = set()
+    non_empty_tags: MutableSet[str] = set()
+    dual_use_notified: MutableSet[str] = set()
     L = len(xml)
 
     if out_empty_tags is EMPTY_SET_SENTINEL:
@@ -3598,7 +3598,7 @@ def parse_xml(xml: Union[str, StringView],
                         f' Node.as_xml()-function or serialization will fail.')
                     dual_use_notified.add(tagname)
                 non_empty_tags.remove(tagname)
-            out_empty_tags.add(tagname)
+            cast(MutableSet, out_empty_tags).add(tagname)
         else:
             if tagname in out_empty_tags:
                 if strict_mode and tagname not in dual_use_notified:
