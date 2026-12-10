@@ -2225,9 +2225,10 @@ class Node:  # (collections.abc.Sized): Base class omitted for cython-compatibil
                 **kwargs) -> str:
         """Serialize as HTML page. See :py:meth:`Node.as_xml` for the further
         keyword-arguments."""
-        kwargs['empty_tags'] = empty_tags
         if empty_tags is not HTML_EMPTY_TAGS:
-            kwargs['empty_tags'].update(HTML_EMPTY_TAGS)
+            kwargs['empty_tags'] = set(empty_tags).update(HTML_EMPTY_TAGS)
+        else:
+            kwargs['empty_tags'] = empty_tags
         if 'reflow_col' not in kwargs:
             kwargs['reflow_col'] = 0
         xhtml = self.as_xml(**kwargs)
@@ -2895,9 +2896,9 @@ class RootNode(Node):
         self.lbreaks: List[int] = linebreaks(source)
 
         # customization for XML-Representation
-        self.inline_tags: Set[str] = set()
-        self.string_tags: Set[str] = set(LEAF_PTYPES)
-        self.empty_tags: Set[str] = set()
+        self.inline_tags: MutableSet[str] = set()
+        self.string_tags: MutableSet[str] = set(LEAF_PTYPES)
+        self.empty_tags: MutableSet[str] = set()
 
         # meta-data
         self.docname: str = ''
@@ -2989,7 +2990,7 @@ class RootNode(Node):
         It is possible to add errors to a RootNode object, before it
         has actually swallowed the root of the node-tree.
         """
-        if not source:
+        if not source and node is not None:
             source = node.content
         if source != self.source:
             self.source = source
