@@ -1,3 +1,10 @@
+DHParser Version 1.9.11
+....................................
+- nodetree.parse_xml() now also adds the source positions to the nodes of
+  the DOM-tree.
+- ContentMapping: bugfix for adding tags that are otherwise ignored
+
+
 DHParser Version 1.9.10 (17.11.2026)
 ....................................
 
