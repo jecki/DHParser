@@ -15,7 +15,7 @@ import {
     ServerOptions,
     // TransportKind,
     InitializeError
-} from 'vscode-languageclient';
+} from 'vscode-languageclient/node';
 
 import { ResponseError } from 'vscode-languageserver-protocol';
 
@@ -29,7 +29,7 @@ let client: LanguageClient;
 let defaultPort: number = 8888;
 
 
-function startLangServerStream(command: string, args: string[]): Disposable {
+function startLangServerStream(command: string, args: string[]): Promise<void> {
     const serverOptions: ServerOptions = {
         command,
         args,
@@ -72,7 +72,7 @@ function startLangServerStream(command: string, args: string[]): Disposable {
 }
 
 
-function startLangServerTCP(addr: number) : Disposable {
+function startLangServerTCP(addr: number) : Promise<void> {
     const serverOptions: ServerOptions = function() {
         return new Promise((resolve, reject) => {
             var client = new net.Socket();
@@ -127,22 +127,23 @@ function startLangServerTCP(addr: number) : Disposable {
 }
 
 
-export function activate(context: ExtensionContext) {
+export function activate(context: ExtensionContext): Promise<void> {
+    const serverScript = context.asAbsolutePath('EBNFLanguageServer.py');
     let disposable;
     if (DEBUG) {
         if (isLinux||isMacOS) {
-           disposable = startLangServerStream("python3", ["EBNFLanguageServer.py", "--stream", "--logging"]);
+           disposable = startLangServerStream("python3", [serverScript, "--stream", "--logging"]);
         } else {
-           disposable = startLangServerStream("python", ["EBNFLanguageServer.py", "--stream", "--logging"]);
+           disposable = startLangServerStream("python", [serverScript, "--stream", "--logging"]);
         }
     } else {
         if (isLinux||isMacOS) {
-            disposable = startLangServerStream("python3", ["EBNFLanguageServer.py", "--stream"]);
+            disposable = startLangServerStream("python3", [serverScript, "--stream"]);
          } else {
-            disposable = startLangServerStream("python", ["EBNFLanguageServer.py", "--stream"]);
+            disposable = startLangServerStream("python", [serverScript, "--stream"]);
          }
     }
-    context.subscriptions.push(disposable);
+    return disposable;
 }
 
 
@@ -151,6 +152,7 @@ export function deactivate(): Thenable<void> | undefined {
          return undefined;
      }
      console.log('stop lsp client');
-     const promise: Thenable<void> = client.stop();
-     promise.then(() => undefined);
+     // const promise: Thenable<void> = client.stop();
+     // promise.then(() => undefined);
+     return client.stop();
 }

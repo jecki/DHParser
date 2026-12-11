@@ -28,7 +28,7 @@ DEBUG = False
 
 assert sys.version_info >= (3, 5, 7), "DHParser.server requires at least Python-Version 3.5.7"
 
-scriptpath = os.path.dirname(__file__)
+scriptpath = os.path.realpath(os.path.dirname(__file__))
 servername = os.path.splitext(os.path.basename(__file__))[0]
 
 STOP_SERVER_REQUEST_BYTES = b"__STOP_SERVER__"   # hardcoded in order to avoid import from DHParser.server
@@ -438,11 +438,13 @@ def run_server(host, port, log_path=None):
         if sys.platform.lower().startswith('linux') :  set_start_method('forkserver')
         else:  set_start_method('spawn')
 
-    grammar_src = os.path.abspath(__file__).replace('Server.py', '.ebnf')
-    dhparserdir = os.path.abspath(os.path.join(scriptpath, '../../'))
+    # grammar_src = os.path.abspath(__file__).replace('Server.py', '.ebnf')
+    i = scriptpath.find('/DHParser/')
+    if i < 0:  i = scriptpath.find('\\DHParser\\')
+    dhparserdir = scriptpath[:i +  len('/DHParser/')]  if i >= 0 else ''
     if scriptpath not in sys.path:
         sys.path.append(scriptpath)
-    if dhparserdir not in sys.path:
+    if dhparserdir and dhparserdir not in sys.path:
         sys.path.append(dhparserdir)
     from DHParser.server import Server, probe_tcp_server, StreamReaderProxy, StreamWriterProxy
     from DHParser.lsp import gen_lsp_table
