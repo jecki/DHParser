@@ -671,13 +671,13 @@ def grammar_unit(test_unit, parser_factory, transformer_factory, report='REPORT'
                 # errata.append('\n\n')  # leads to wrong error count!!!
 
     def flat_string_test(tests, stage, tree, test_name,
-                         parser_name, test_code, errata) -> Union[Node, str]:
+                         parser_name, test_code, errata) -> Optional[Node]:
         compare = get(tests, stage, test_name)
         if compare and isinstance(compare, str):
             content = tree.content
             if content == compare:
                 if verbose:  write(f'      {stage}-test "' + test_name + '" ... OK')
-                return ""
+                return None
             else:
                 try:
                     return deserialize(compare)
@@ -693,8 +693,9 @@ def grammar_unit(test_unit, parser_factory, transformer_factory, report='REPORT'
                                       f'\tExpr.:     {test_code_str}\n'
                                       f'\tExpected:  {compare}\n'
                                       f'\tReceived:  {content}\n')
-                    return ""
-        return compare or ""
+                    return None
+        assert compare is None or isinstance(compare, Node)
+        return compare
 
     def log_history(parser_name, test_code, test_name, test_type, track_history):
         nonlocal parser, config_history_tracking
