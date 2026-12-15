@@ -1,0 +1,14 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"type": "npm",
+			"script": "compile",
+			"path": "vscode_connector",
+			"group": "build",
+			"problemMatcher": [],
+			"label": "npm: compile - vscode_connector",
+			"detail": "tsc -b"
+		}
+	]
+}
