@@ -1786,23 +1786,25 @@ class ContentMapping:
         content, offsets, paths = self._generate_mapping(common_ancestor, stump)
         # assert offsets[0] == 0
         start_pos = self._pos_list[first_index]
-        # end_pos = self._pos_list[last_index] + (paths[-1][-1].strlen() if paths else 0)
-        end_pos = start_pos + len(content)
         offsets = [offset + start_pos for offset in offsets]
         if stump:  paths = [stump + path for path in paths]
 
         off_head = self._pos_list[:first_index]
-        followup_offset = (offsets[-1] + paths[-1][-1].strlen()) if offsets else -1
-        if last_index < len(self._pos_list) - 1 and followup_offset != self._pos_list[last_index + 1]:
-            shift = followup_offset - self._pos_list[last_index + 1]
-            off_tail = [offset + shift for offset in self._pos_list[last_index + 1:]]
+        followup_offset = start_pos + len(content)
+
+        off_tail = self._pos_list[last_index + 1:]
+        if off_tail:
+            end_pos = off_tail[0]
+            shift = followup_offset - end_pos
+            if shift:
+                off_tail = [offset + shift for offset in off_tail]
         else:
-            off_tail = self._pos_list[last_index + 1:]
+            end_pos = len(self.content)
 
         path_head = self._path_list[:first_index]
         path_tail = self._path_list[last_index + 1:]
 
-        self.content = ''.join([self.content[:start_pos], content, self.content[end_pos + 1:]])
+        self.content = ''.join([self.content[:start_pos], content, self.content[end_pos:]])
 
         self._pos_list.clear()
         self._pos_list.extend(off_head)

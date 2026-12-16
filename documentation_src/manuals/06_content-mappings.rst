@@ -12,6 +12,14 @@ functionality is concentrated in the module :py:mod:`standoff`.
 Its basic component is the class :py:class:`~standoff.ContentMapping`
 which relates the tree-structure to the tree's concatenated string content.
 
+Unlike most standoff-markup-tools, however, content-mappins remain
+connected to the tree structure. Changes made with methods of
+:py:class:`~standoff.ContentMapping` will directly be reflected
+in the tree structure (unless the instance-variable auto_cleanup
+is set to "False"). Changes made directly to the tree structure
+will require a manual update of the content mapping with
+:py:meth:`~standoff.ContentMapping.rebuild_mapping`.
+
 
 Basics
 ------
@@ -87,16 +95,9 @@ the tree, you need to either call
 content mapping at the affected places or instantiate an entirely new
 content mapping.
 
-.. note::
-    Content mappings are somwhat similar to and provide some of the
-    functionality of *standoff markup*-techniques. Unlike most
-    standoff-markup-tools, however, they remain connected to the
-    tree structure. Changes made with methods of
-    :py:class:`~standoff.ContentMapping` will directly be reflected
-    in the tree structure (unless the instance-variable auto_cleanup
-    is set to "False"). Changes made directly to the tree structure
-    will require a manual update of the content mapping with
-    :py:meth:`~standoff.ContentMapping.rebuild_mapping`.
+.. attention::
+    Do not confuse ``cm.content`` or ``node.content``
+
 
 Restricted Mappings
 -------------------

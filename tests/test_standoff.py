@@ -123,6 +123,27 @@ class TestContentMapping:
             match = rx.search(cm.content)
         assert tree.as_xml(inline_tags={'text'}) == "<text>Graf <persName>Dracula</persName> ist ein Vamir. Alle fürchten sich vor <persName>Dracula</persName>, nur der <persName>Dracula</persName> kann nichts dafür.</text>"
 
+    def test_rebuild_mapping_slice(self):
+        xml = """<front>
+        <div>Jean Pauls <lb/></div>
+        <div>
+        <head>Einleitung <lb/></head>
+        <p>nach Jean Pauls <lb/> Notizbuch...</p>
+        </div>
+        </front>"""
+        DOM = parse_xml(xml)
+        cm = ContentMapping(DOM)
+        name = 'Jean Paul'
+        i = cm.content.find(name)
+        while i >= 0:
+            p = cm.get_path(i)
+            if not any(node.name == 'persName' for node in p):
+                print(cm.content[i:i + len(name)])
+                cm.markup(i, i + len(name), 'persName')
+            i = cm.content.find(name, i + len(name))
+        for pers in DOM.select('persName'):
+            assert pers.content == 'Jean Paul'
+
 
 class TestMarkupInsertion:
     testdata_1 = '<document>In Charlot<lb/>tenburg steht ein Schloss.</document>'
@@ -160,6 +181,25 @@ class TestMarkupInsertion:
         k = fm.get_path_index(i)
         fm.rebuild_mapping_slice(k, k)
         assert fm._pos_list == [0, 13]
+
+    def test_rebuild_mapping_slice_with_ignored_region_and_tail(self):
+        tree = parse_sxpr('(a (b "123") (c "456") (d "789"))')
+        cm = ContentMapping(tree, ignore='X')
+        cm.path(1)[-1].name = 'X'
+        cm.rebuild_mapping_slice(1, 1)
+
+        assert cm.content == '123789'
+        assert cm._pos_list == [0, 3]
+        assert cm.path(cm.get_path_index(3))[-1].name == 'd'
+
+        tree = parse_sxpr('(a (b "123") (c (d "456") (e "789")) (f "ABC"))')
+        cm = ContentMapping(tree, ignore='X')
+        cm.path(1)[-2].name = 'X'
+        cm.rebuild_mapping_slice(1, 2)
+
+        assert cm.content == '123ABC'
+        assert cm._pos_list == [0, 3]
+        assert cm.path(cm.get_path_index(3))[-1].name == 'f'
 
     def test_chain_id(self):
         s = set()

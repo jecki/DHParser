@@ -1398,6 +1398,16 @@ def compile_python_object(python_src: str, catch_obj="DSLGrammar") -> Any:
 def linebreaks(text: Union[StringView, str]) -> List[int]:
     """
     Returns a list of the indices of all line breaks in the text.
+
+    For technical reasons, i.e. in order to allow the application of
+    bisect, the value -1 is always added to the beginning
+    of the returned list and EOF, i.e. the position right after the last
+    character which equals len(text), is appended to the end of the list!
+
+    linebreaks() is typically applied to the source code of a document,
+    which must not be confused with the string content of its DOM-tree -
+    even though use cases where one is interested in the line-break-positions
+    of the string-content of the DOM-tree are certainly imaginable.
     """
     assert isinstance(text, (StringView, str)), \
         "Type %s of `text` is not a string type!" % str(type(text))
@@ -1414,7 +1424,12 @@ def linebreaks(text: Union[StringView, str]) -> List[int]:
 def line_col(lbreaks: List[int], pos: cython.int) -> Tuple[cython.int, cython.int]:
     """
     Returns the position within a text as (line, column)-tuple based
-    on a list of all line breaks, including -1 and EOF.
+    on a list of all line breaks.
+
+    The list of line breaks should have -1 as its first entry and and the
+    position right after its last character (EOF) as its last entry. (These entries
+    are required for the correct application of the bisect algorithm from Python's
+    STL).
     """
     if not lbreaks and pos >= 0:
         return 0, pos
