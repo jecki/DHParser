@@ -1,4 +1,8 @@
-DHParser Version 1.9.11
+DHParser Version 1.9.12 (18.12.2026)
+....................................
+- hotfix: regression error could cause failing tests to crash
+
+DHParser Version 1.9.11 (17.12.2026)
 ....................................
 - nodetree.parse_xml() now also adds the source positions to the nodes of
   the DOM-tree.

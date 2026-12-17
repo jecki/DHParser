@@ -36,7 +36,7 @@ from DHParser.error import PARSER_LOOKAHEAD_FAILURE_ONLY, PARSER_LOOKAHEAD_MATCH
     MANDATORY_CONTINUATION_AT_EOF, MANDATORY_CONTINUATION_AT_EOF_NON_ROOT, ERROR
 from DHParser.log import start_logging
 from DHParser.testing import get_report, grammar_unit, unit_from_file, merge_test_units, \
-    unit_from_config, clean_report, unique_name, reset_unit, unit_to_config
+    unit_from_config, clean_report, unique_name, reset_unit, unit_to_config, UNIT_STAGES
 from DHParser.trace import set_tracer, trace_history
 
 CFG_FILE_1 = '''
@@ -688,6 +688,41 @@ M1: 'The little dog jumped over the hedge'"""
         with open(os.path.join('REPORT', fname), 'r', encoding='utf-8') as f:
             report = f.read()
         assert report.find('(@)') >= 0
+
+
+class TestCSTError:
+    grammar = r"""document = word { L word }
+    word = /\w+/
+    L    = /\s+/
+    """
+    test = """
+[match:document]
+M1: 'The little ??? jumped over the hedge'
+
+[ast:document]
+
+[xxx:document]
+"""
+
+    def setup_class(self):
+        self.save_dir = os.getcwd()
+        os.chdir(scriptpath)
+
+    def teardown_class(self):
+        clean_report('REPORT')
+        os.chdir(self.save_dir)
+
+    def test_CSTError(self):
+        parser_factory = grammar_provider(TestConfigSwitch.grammar)
+        test = unit_from_config(TestCSTError.test, 'test.ini',
+                                allowed_stages=set(UNIT_STAGES) | {'xxx'})
+        errata = grammar_unit(test, parser_factory, lambda: lambda _: _, 'REPORT')
+        fname = os.listdir('REPORT')[0]
+        with open(os.path.join('REPORT', fname), 'r', encoding='utf-8') as f:
+            report = f.read()
+        assert report.find('UnboundLocalError') < 0
+        # There will be an assertion error, because "xxx" is not defined, but
+        # that does not matter, here
 
 
 

@@ -300,7 +300,7 @@ def normalize_test_units(*test_units):
 
 def merge_test_units(*test_units) -> Dict:
     """Merges the tests from one or more test units into a single test-unit.
-    ATEENTION: Test-units will be normalized before merging"""
+    ATTENTION: Test-units will be normalized before merging"""
     assert len(test_units) >= 1
     normalize_test_units(*test_units)
     merged = copy.deepcopy(test_units[0])
@@ -827,20 +827,25 @@ def grammar_unit(test_unit, parser_factory, transformer_factory, report='REPORT'
                 tests.setdefault('__AST__', {})[test_name] = ast
                 ast_errors = [e for e in ast.errors if e not in old_errors]
                 add_errors_to_errata(ast_errors, 'AST', test_name, parser_name)
+            else:
+                ast = None
 
             # compilation-tests
 
             if transformation_stages or show:
                 if parser_name not in parser:
-                    # fail hard when trying a compiliation test with a non-existing
+                    # fail hard when trying a compilation test with a non-existing
                     # parser (resp. node-type), because otherwise obscure subsequent
                     # errors can occur. (Eventually develop a better solution, that ist...)
                     raise ValueError(
                         f'Unknown parser "{parser_name}" in test(s) '
                         f'{", ".join([repr(t) for t in tests.keys()])} in unit "{unit_name}"!')
                 try:
-                    targets = run_pipeline(junctions, {'AST': copy.deepcopy(ast)},
-                                           transformation_stages | show)
+                    if ast is None:
+                        targets = dict()
+                    else:
+                        targets = run_pipeline(junctions, {'AST': copy.deepcopy(ast)},
+                                               transformation_stages | show)
                 except Exception as e:  # at least: (ValueError, IndexError)
                     import traceback
                     # raise SyntaxError(f'Compilation-Test {test_name} of parser {parser_name} '
