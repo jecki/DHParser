@@ -53,7 +53,7 @@ from DHParser.log import is_logging, clear_logs, local_log_dir, log_parsing_hist
 from DHParser.parse_error import artifact
 from DHParser.parse_combinators import Lookahead
 from DHParser.server import RX_CONTENT_LENGTH, RE_DATA_START, JSONRPC_HEADER_BYTES
-from DHParser.nodetree import Node, RootNode, deserialize, flatten_sxpr, ZOMBIE_TAG
+from DHParser.nodetree import EMPTY_NODE, Node, RootNode, deserialize, flatten_sxpr, ZOMBIE_TAG
 from DHParser.pipeline import extract_data, run_pipeline
 from DHParser.preprocess import nil_preprocessor_factory
 from DHParser.trace import set_tracer, trace_history
@@ -673,7 +673,9 @@ def grammar_unit(test_unit, parser_factory, transformer_factory, report='REPORT'
     def flat_string_test(tests, stage, tree, test_name,
                          parser_name, test_code, errata) -> Optional[Node]:
         compare = get(tests, stage, test_name)
-        if compare and isinstance(compare, str):
+        if not compare:
+            compare = None
+        elif isinstance(compare, str):
             content = tree.content
             if content == compare:
                 if verbose:  write(f'      {stage}-test "' + test_name + '" ... OK')
@@ -694,7 +696,6 @@ def grammar_unit(test_unit, parser_factory, transformer_factory, report='REPORT'
                                       f'\tExpected:  {compare}\n'
                                       f'\tReceived:  {content}\n')
                     return None
-        assert compare is None or isinstance(compare, Node)
         return compare
 
     def log_history(parser_name, test_code, test_name, test_type, track_history):
@@ -812,9 +813,9 @@ def grammar_unit(test_unit, parser_factory, transformer_factory, report='REPORT'
                               '\n\tExpr.:  %s\n\t%s' %
                               (test_name, parser_name, md_codeblock(test_code),
                                '\n'.join(str(m) for m in errors)))
-            elif 'AST' in tests or report or transformation_stages or show:
+            if 'AST' in tests or report or transformation_stages or show:
                 ast = copy.deepcopy(cst) if 'CST' in tests or str(test_name).find('*') >= 0 \
-                      else cst
+                    else cst
                 old_errors = set(ast.errors)
                 traverse(ast, {'*': remove_children({TEST_ARTIFACT})})
                 try:
@@ -837,7 +838,6 @@ def grammar_unit(test_unit, parser_factory, transformer_factory, report='REPORT'
                     raise ValueError(
                         f'Unknown parser "{parser_name}" in test(s) '
                         f'{", ".join([repr(t) for t in tests.keys()])} in unit "{unit_name}"!')
-                old_errors = set(ast.errors)
                 try:
                     targets = run_pipeline(junctions, {'AST': copy.deepcopy(ast)},
                                            transformation_stages | show)

@@ -21,12 +21,13 @@ except NameError:
 if scriptdir and scriptdir not in sys.path: sys.path.append(scriptdir)
 
 try:
-    from DHParser import versionnumber, EMPTY_NODE, LEAF_NODE
+    from DHParser import versionnumber
 except (ImportError, ModuleNotFoundError):
     i = scriptdir.rfind("/DHParser/")
     if i >= 0:
         dhparserdir = scriptdir[:i + 10]  # 10 = len("/DHParser/")
         if dhparserdir not in sys.path:  sys.path.insert(0, dhparserdir)
+    from DHParser import versionnumber
 
 from DHParser.compile import Compiler, CompilerFunc, compile_source, Junction, full_compile
 from DHParser.configuration import set_config_value, add_config_values, get_config_value, \
@@ -34,12 +35,11 @@ from DHParser.configuration import set_config_value, add_config_values, get_conf
     get_preset_value, read_local_config, NEVER_MATCH_PATTERN
 from DHParser import dsl
 from DHParser.dsl import recompile_grammar, never_cancel
-from DHParser.ebnf import grammar_changed
 from DHParser.error import ErrorCode, Error, canonical_error_strings, has_errors, NOTICE, \
     WARNING, ERROR, FATAL
 from DHParser.log import start_logging, suspend_logging, resume_logging
 from DHParser.nodetree import Node, WHITESPACE_PTYPE, TOKEN_PTYPE, RootNode, Path, ZOMBIE_TAG, \
-    parse_sxpr
+    parse_sxpr, EMPTY_NODE, LEAF_NODE
 from DHParser.parse import Grammar, PreprocessorToken, Whitespace, Drop, DropFrom, AnyChar, Parser, \
     Lookbehind, Lookahead, Alternative, Pop, Text, Synonym, Counted, Interleave, ERR, \
     Option, NegativeLookbehind, OneOrMore, RegExp, SmartRE, Retrieve, Series, Capture, TreeReduction, \
@@ -68,11 +68,10 @@ from DHParser.transform import is_empty, remove_if, TransformationDict, Transfor
     left_associative, lean_left, node_maker, has_descendant, neg, has_ancestor, insert, \
     positions_of, replace_child_names, add_attributes, delimit_children, merge_connected, \
     has_attr, has_parent, has_children, has_child, apply_unless, apply_ifelse, traverse
-from DHParser import parse as parse_namespace__
 
-import DHParser.versionnumber
-if DHParser.versionnumber.__version_info__ < (1, 8, 0):
-    print(f'DHParser version {DHParser.versionnumber.__version__} is lower than the DHParser '
+
+if versionnumber.__version_info__ < (1, 8, 0):
+    print(f'DHParser version {versionnumber.__version__} is lower than the DHParser '
           f'version 1.8.0, {os.path.basename(__file__)} has first been generated with. '
           f'Please install a more recent version of DHParser to avoid unexpected errors!')
 
@@ -198,9 +197,9 @@ class reGrammar(Grammar):
     _entity = Forward()
     _item = Forward()
     sequence = Forward()
-    source_hash__ = "a328eab6b4402504dad8399691015a31"
+    source_hash__ = "8e258114fd427a70ac12a9ff5a54d771"
     early_tree_reduction__ = CombinedParser.MERGE_LEAVES
-    disposable__ = re.compile('(?:_grpItem$|_entity$|_illegal$|_number$|_escape$|_group$|_char$|_extension$|_special$|_anyChar$|_escapedCh$|_chars$|_grpChar$|_ch$|_octal$|_csEsc$|_reEsc$|EOF$|_grpChars$|_nibble$|BS$|_item$)')
+    disposable__ = re.compile('(?:_extension$|_illegal$|_nibble$|_char$|_escape$|_group$|_escapedCh$|_entity$|_chars$|_grpChars$|_csEsc$|_number$|_reEsc$|_grpItem$|_octal$|BS$|_ch$|_anyChar$|_special$|_item$|_grpChar$|EOF$)')
     static_analysis_pending__ = []  # type: List[bool]
     parser_initialization__ = ["upon instantiation"]
     COMMENT__ = r''
@@ -319,8 +318,8 @@ except (AttributeError, NameError):
 #######################################################################
 
 # TODO: Rewrite non-greedy:
-# item* tail -> (!tail item)* tail
-# item+ tail -> item (!tail item)* tail
+# item*? tail -> (!tail item)* tail
+# item+? tail -> item (!tail item)* tail
 # TODO: Rewrite greedy:
 # item* tail -> ((!tail item)* tail)*
 # item+ tail -> item ((!tail item)* tail)*
@@ -1068,11 +1067,6 @@ re_from_normalized = Junction("normalized", reSerializer, "regex_normalized")
 
 # TODO: Serialization of both AST and flagsDone stage,
 #       probably possible with one and the same function
-# TODO: Optimize regex tree after flagsDone-stage, most notably
-#       use charsets as much as possible, introducing set
-#       substraction, here. Otherwise simplify tree, here, i.e.
-#       some node types may be dropped, some constructs (charsets)
-#       simplified.
 # TODO: Compile optimized tree to a PEG-tree (== EBNF-AST)
 # TODO: Serialization of EBNF-AST needed in DHParser.ebnf-module
 
