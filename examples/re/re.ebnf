@@ -148,7 +148,7 @@ _grpChar   = !_entity /[^)|+*?]/
 
 charSeq    = _char { _char }+
 char       = _char !_char
-_char      = !_entity _anyChar
+_char      = !_entity !range _anyChar
 _anyChar   = /[^|+*?]/
 
 BS  = bs

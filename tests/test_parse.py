@@ -2524,17 +2524,12 @@ EOF        =  !/./        # no more characters ahead, end of file reached
         # This must not fail with an uninitialized position error!
 
 
-# class TestEdgeCases:
-#     def test_wrong_parser_name(self):
-#         trivial = """word = letters { letters | `-` letters }
-#         letters = /[A-Za-z]+/"""
-#         parser = create_parser(trivial)
-#         try:
-#             parser('ups', 'root__')
-#             assert False, "Attribute Error expected!"
-#         except AttributeError:
-#             pass
-#         _ = parser('ups', 'root_parser__')
+class TestEdgeCases:
+    def test_zero_repetition(self):
+        doc = Counted(Text('x'), (0,0)).name('alpha') + Text('y')
+        parser = Grammar(doc)
+        tree = parser('y')
+        assert tree.as_sxpr() == '(root (alpha) (:Text "y"))'
 
 
 if __name__ == "__main__":
