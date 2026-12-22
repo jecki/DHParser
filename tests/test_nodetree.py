@@ -1372,6 +1372,12 @@ class TestEvaluation:
             'NEG': lambda token: -1,
             'POS': lambda token: 1}
         assert tree.evaluate(actions) == -13
+        # test joker and filter
+        del actions['Expr']
+        del actions['Term']
+        actions['*'] = lambda *args: args[1](args[0], args[2]) if len(args) == 3 else args[0]
+        actions['>'] = lambda result: abs(result) if isinstance(result, int) else result
+        assert tree.evaluate(actions) == 17
 
     def test_evaluate_path(self):
         set_config_value('syntax_variant', 'peg-like')
@@ -1415,6 +1421,13 @@ class TestEvaluation:
             'NEG': lambda p, token: -1,
             'POS': lambda p, token: 1}
         assert tree.evaluate_path(actions) == -13
+        # test joker and filter
+        del actions['Expr']
+        del actions['Term']
+        actions['*'] = lambda p, *args: args[1](args[0], args[2]) if len(args) == 3 else args[0]
+        actions['>'] = lambda path, result: abs(result) if isinstance(result, int) else result
+        assert tree.evaluate_path(actions) == 17
+
 
 
 class TestAttributeHandling:

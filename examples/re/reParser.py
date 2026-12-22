@@ -1016,6 +1016,12 @@ def group_if(cond: bool, delimiter: str, items: Tuple[str]) -> str:
     return ''.join(['(?:', res, ')']) if cond else res
 
 
+def flag_serialization(p, re_str) -> str:
+    if p[-1].has_attr('flags'):
+        pass  # TODO: Flag Serialization, here
+    return re_str
+
+
 re_serialization_table = expand_table({
     "fixedChSet": lambda p, s: "\\" + (s.upper() if p[-1].has_attr('complement') else s),
     "alternative":  lambda p, *ts:
@@ -1045,7 +1051,8 @@ re_serialization_table = expand_table({
     "bifurcation": lambda _, *ts: f"(?({ts[0]}){ts[1]}|{ts[2]})",
     "intersection": lambda _, *ts: ''.join(['[', '&&'.join(ts), ']']),
     "difference": lambda _, *ts: ''.join(['[', '--'.join(ts), ']']),
-    "*": lambda p, *ts: f"(!{p[-1].name}:" + ''.join(ts) + ")"
+    "*": lambda p, *ts: f"(!{p[-1].name}:" + ''.join(ts) + ")",
+    ">": flag_serialization
 })
 
 def serialize_re(regex_AST: Node) -> str:

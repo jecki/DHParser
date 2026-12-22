@@ -1608,29 +1608,36 @@ class Node:  # (collections.abc.Sized): Base class omitted for cython-compatibil
             raise ValueError(f'Evaluation function for tag "{self.name}" failed with error {e}. '
                              f'Arguments: {args}.')
 
-    def _new_evaluate(self, actions: Dict[str, Callable]):
-        args = tuple(child._new_evaluate(actions)
+    def _new_evaluate(self, actions: Dict[str, Callable], filter: Callable[[Any], Any]):
+        args = tuple(child._new_evaluate(actions, filter)
                      for child in self._children) if self._children \
                else (self._result,)
-        return self._eval(actions, args)
+        return filter(self._eval(actions, args))
 
-    def _inner_evaluate_path(self, actions: Dict[str, Callable], path: Path) -> Any:
-        args = (path, *(child._inner_evaluate_path(actions, path + [child])
+    def _inner_evaluate_path(self, actions: Dict[str, Callable], path: Path,
+                             filter: Callable[[Path, Any], Any]) -> Any:
+        args = (path, *(child._inner_evaluate_path(actions, path + [child], filter)
                         for child in self._children)) if self._children \
                       else (path, self._result,)
-        return self._eval(actions, args)
-
+        return filter(path, self._eval(actions, args))
 
     def evaluate(self, actions: Dict[str, Callable], path: Path = []) -> Any:
         """Simple tree evaluation: For each node the action associated with
-        the node's tag-name is called with either the tuple of the evaluated
-        children or, in the case of a leaf-node, the result-string as parameter(s)::
+        the node's tag-name is called with either the results of the evaluated
+        children as arguments or, in the case of a leaf-node, the result-string as
+        a single arguments::
 
             >>> tree = parse_sxpr('(plus (number 3) (mul (number 5) (number 4)))')
             >>> from operator import add, mul
             >>> actions = {'plus': add, 'mul': mul, 'number': int}
             >>> tree.evaluate(actions)
             23
+
+        The actions dictionary can contain two special entries:
+        ``'*'``: a joker that is called if the node name is not found in the
+            actions dictionary.
+        ``'>'``: a filter function that is called with the result of the action
+            function and can modify or replace it.
 
         :param actions: A dictionary that maps node-names to action functions.
         :param path: This parameter is DEPRECATED! Use Node.evaluate_path() instead.
@@ -1645,13 +1652,15 @@ class Node:  # (collections.abc.Sized): Base class omitted for cython-compatibil
                                 'Use Node.evaluate_path() instead.')
             return self.evaluate_path(actions, path)
         else:
-            return self._new_evaluate(actions)
+            filter = actions.get('>', lambda result: result)
+            return self._new_evaluate(actions, filter)
 
     def evaluate_path(self, actions: Dict[str, Callable], path: Path=[]) -> Any:
-        """Simple tree evaluation with path: For each node the action associated with
-        the node's tag-name is called with either the tuple of the evaluated
-        children or, in the case of a leaf-node, the result-string as parameter(s)
-        and the path from the root node to the current node.
+        """Simple tree evaluation with path: For each node the action associated
+        with the node's tag-name is called with the path from the root node to
+        the current node as the first argument and either the evaluated children
+        as the following arguments or, in the case of a leaf-node, the result-string
+        as the second argument.
 
         In contrast to :py:meth:`evaluate`, each function
         will be called with the current path as its first argument and the
@@ -1668,6 +1677,12 @@ class Node:  # (collections.abc.Sized): Base class omitted for cython-compatibil
             >>> tree.evaluate_path(serialize)
             '3 * (5 + 4)'
 
+        The actions dictionary can contain two special entries:
+        ``'*'``: a joker that is called if the node name is not found in the
+            actions dictionary.
+        ``'>'``: a filter function that is called with the path and the result
+            of the action function and that returns a modified result.
+
         :param actions: a dictionary that maps node-names to action functions.
         :param path: the path up to and including self. If empty (default),
             [self] will be used as starting path.
@@ -1678,7 +1693,8 @@ class Node:  # (collections.abc.Sized): Base class omitted for cython-compatibil
         :return: the result of the evaluation
         """
         if not path:  path = [self]
-        return self._inner_evaluate_path(actions, path)
+        filter = actions.get('>', lambda path, result: result)
+        return self._inner_evaluate_path(actions, path, filter)
 
 
     # serialization ###########################################################
