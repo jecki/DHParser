@@ -23,6 +23,10 @@ whether the parser matches or fails as expected. It can also be
 tested whether it produces an expected concrete or abstract syntax tree.
 Usually, however, unexpected failure to match a certain string is the
 main cause of trouble when constructing a context-free Grammar.
+
+This is an autonomous DHParser-module: For efficiency-reasons,
+the symbols of this module or any of its sub-modules
+are not mapped into the global DHParser namespace!
 """
 
 from __future__ import annotations

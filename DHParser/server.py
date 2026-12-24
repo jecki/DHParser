@@ -18,13 +18,18 @@
 
 """
 Module `server` contains an asynchronous tcp-server that receives compilation
-requests, runs custom compilation functions in a Process- or InterpreterExecutor.
+requests, runs custom compilation functions in a ProcessExecutor or
+InterpreterExecutor.
 
-This allows to start a DHParser-compilation environment just once and save the
-startup time of DHParser for each subsequent compilation. In particular, with
-a just-in-time-compiler like PyPy (https://pypy.org) setting up a
-compilation-server is highly recommended, because jit-compilers typically
-sacrifice startup-speed for running-speed.
+This is an autonomous DHParser-module: For efficiency-reasons, the symbols of
+this module or any of its sub-modules are not mapped into the global
+DHParser namespace!
+
+Using a Parser-Server allows to start a DHParser-compilation environment
+just once and save the startup time of DHParser for each subsequent compilation.
+In particular, with a just-in-time-compiler like PyPy (https://pypy.org)
+setting up a compilation-server is highly recommended, because
+jit-compilers typically sacrifice startup-speed for running-speed.
 
 It is up to the compilation function to either return the result of the
 compilation in serialized form, or just save the compilation results on the

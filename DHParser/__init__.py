@@ -47,7 +47,7 @@ from .nodetree import *
 from .standoff import *
 # from .testing import *
 from .toolkit import *
-from .trace import *
+# from .trace import *
 from .transform import *
 from .versionnumber import *
 
@@ -70,7 +70,7 @@ __all__ = (*compile.__all__,
            *nodetree.__all__,
            # *testing.__all__,
            *toolkit.__all__,
-           *trace.__all__,
+           # *trace.__all__,
            *transform.__all__,
            *versionnumber.__all__)
 
@@ -83,4 +83,22 @@ __author__ = "Eckhart Arnold"
 __email__ = "eckhart.arnold@posteo.de"
 __license__ = "https://www.apache.org/licenses/LICENSE-2.0"
 __copyright__ = "Copyright (c) 2016-2026 Eckhart Arnold"
+
+
+sub_module_explanation = "DHParser's sub-modules ebnf_flavors, lsp, parsers, server, " \
+    'testing, trace are not mapped into the global DHParser namespace.'
+
+
+@deprecated('Use from DHParser.parsers import parse_XML. Do not import '
+            'parse_XML from DHParser, directly! ' + sub_module_explanation)
+def parse_XML(*args, **kwargs):
+    from DHParser.parsers import parse_XML
+    return parse_XML(*args, **kwargs)
+
+
+@deprecated('Use from DHParser.parsers import parse_HTML. Do not import '
+            'parse_HTML from DHParser, directly! ' + sub_module_explanation)
+def parse_HTML(*args, **kwargs):
+    from DHParser.parsers import parse_HTML
+    return parse_HTML(*args, **kwargs)
 

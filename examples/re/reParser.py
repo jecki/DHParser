@@ -402,6 +402,18 @@ class Flags(NamedTuple):
         assert isinstance(other, Flags)
         return self.positive == other.positive and self.negative == other.negative
 
+    def flagstr(self) -> str:
+        fl = ['?', *sorted(self.positive), '-', *sorted(self.negative)]
+        if fl[-1] == '-':  fl.pop()
+        return ''.join(fl)
+        # fl = ['?']
+        # for f in 'aiLmsux':
+        #     if f in self.positive:
+        #         fl.append(f)
+        #     elif f in self.negative:
+        #         fl.append(f'!{f}')
+        # return ''.join(fl)
+
 
 NO_FLAGS = Flags(set(), set())
 FLAG_SET = frozenset({
@@ -1017,8 +1029,14 @@ def group_if(cond: bool, delimiter: str, items: Tuple[str]) -> str:
 
 
 def flag_serialization(p, re_str) -> str:
-    if p[-1].has_attr('flags'):
-        pass  # TODO: Flag Serialization, here
+    if flags := p[-1].get_attr('flags', False):
+        if p[-1].name == 'regular_expression':
+            return ''.join(['(', flags.flagstr(), ')', re_str])
+        else:
+            if re_str[:3] == '(?:':
+                assert re_str[-1] == ')'
+                re_str = re_str[3:-1]
+            return ''.join(['(', flags.flagstr(), ':', re_str, ')'])
     return re_str
 
 

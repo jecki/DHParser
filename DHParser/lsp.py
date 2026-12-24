@@ -20,6 +20,9 @@ the Language Server Protocol. See:
 <https://microsoft.github.io/language-server-protocol/specifications/specification-current/>
 
 EXPERIMENTAL!!!
+
+This is an autonomous DHParser-module: The symbols of this module are not mapped
+into the global DHParser namespace!
 """
 
 

@@ -24,7 +24,11 @@ of these parsers, making use of the `call_stack__`, `history__`
 and `moving_forward__`, `most_recent_error__`-hooks in the
 Grammar-object.
 
-This functionality can be used for several purposes:
+This is an autonomous DHParser-module: For efficiency-reasons,
+the symbols of this module or any of its sub-modules
+are not mapped into the global DHParser namespace!
+
+"Tracing" can be used for several purposes:
 
 1. "live" or "breakpoint"-debugging (not implemented)
 
