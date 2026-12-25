@@ -269,6 +269,10 @@ def set_preset_value(key: str, value: Any, allow_new_key: bool=False):
     PRESETS_CHANGED = True
 
 
+def eval_cfg_value(value: str):
+    return eval(value)  # TODO: use a sanitizing parser, here
+
+
 def ingest_config_data(config, sources=''):
     """Ingests configuration-data from a Python-STL
     configparser.ConfigParser-object."""
