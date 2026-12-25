@@ -1116,6 +1116,7 @@ def type_origin(t) -> tuple:
     def fix(t: Any) -> Any:
         return {'Dict': dict, 'Tuple': tuple, 'List': list}.get(t, t)
     try:
+        # TODO: santize before eval, here!
         if isinstance(t, (str, bytes)):  t = eval(t)
         ot = t.__origin__
         if ot is Union:

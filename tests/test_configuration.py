@@ -31,7 +31,7 @@ sys.path.append(os.path.abspath(os.path.join(scriptpath, '..')))
 from DHParser.configuration import access_presets, finalize_presets, \
     set_preset_value, get_preset_value, get_config_value, read_local_config, \
     get_config_values, set_config_value, get_forkserver_pid, CONFIG_PRESET, \
-    dump_config_data
+    dump_config_data, read_config_string, del_config_values
 from DHParser.testing import unique_name
 from DHParser.toolkit import PickMultiCoreExecutor
 
@@ -60,9 +60,14 @@ class TestConfigGetAndSet:
 
 
 class TestDumpConfig:
-    def test_dump_config(self):
+    def setup_method(self):
         set_config_value('test.alpha', 1, allow_new_key=True)
         set_config_value('test.beta', "beta", allow_new_key=True)
+
+    def teardown_method(self):
+        del_config_values(['test.alpha', 'test.beta'])
+
+    def test_dump_config(self):
         s = dump_config_data('test.*', 'server_default_*', 'batch_processing_*')
         assert s == """[DHParser]
 server_default_host = '127.0.0.1'
@@ -253,6 +258,44 @@ class TestLocalConfig:
         os.remove(ini_path)
         custom_cfg = get_config_values('project_specific.*')
         assert list(custom_cfg.values()) == ['test1', -1, 2.7183, [1, 2, 3], False]
+
+
+class TestReadConfig:
+    def test_ingest_config(self):
+        cfg = """
+        [test]
+        boolean_1 = True
+        boolean_2 = False
+        nothing = None
+        frozen_1 = frozenset([1, 2, 3])
+        frozen_2 = frozenset({1, 2, 3})
+        frozen_3 = frozenset({})
+        frozen_4 = frozenset([])
+        frozen_5 = frozenset()
+        unfrozen_1 = {1,2,3}
+        unfrozen_2 = set([1,2,3])
+        unfrozen_3 = set({1,2,3})
+        unfrozen_4 = set([])
+        unfrozen_5 = set()
+        list = ["alpha", "beta", "gama"]
+        no_substitution = ["True", "False", "None"]
+        json = {"1": null, "2":true, "3":false, "4":[1,2,3]}
+        str_1 = 'test'
+        str_2 = '"'
+        str_3 = "'"
+        """
+        read_config_string(cfg)
+        test = get_config_values('test.*')
+        print(test)
+        assert test == {'test.boolean_1': True, 'test.boolean_2': False, 'test.nothing': None,
+                        'test.frozen_1': frozenset({1, 2, 3}), 'test.frozen_2': frozenset({1, 2, 3}),
+                        'test.frozen_3': frozenset(), 'test.frozen_4': frozenset(), 'test.frozen_5': frozenset(),
+                        'test.unfrozen_1': {1, 2, 3}, 'test.unfrozen_2': {1, 2, 3}, 'test.unfrozen_3': {1, 2, 3},
+                        'test.unfrozen_4': set(), 'test.unfrozen_5': set(), 'test.list': ['alpha', 'beta', 'gama'],
+                        'test.no_substitution': ['True', 'False', 'None'],
+                        'test.json': {'1': None, '2': True, '3': False, '4': [1, 2, 3]}, 'test.str_1': 'test',
+                        'test.str_2': '"', 'test.str_3': "'"}
+
 
 
 if __name__ == "__main__":

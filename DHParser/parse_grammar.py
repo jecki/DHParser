@@ -49,7 +49,7 @@ from DHParser.nodetree import Node, RootNode, ZOMBIE_TAG, EMPTY_NODE, \
     EMPTY_PTYPE, LEAF_NODE
 from DHParser.toolkit import sane_parser_name, re, RxPatternType, linebreaks, line_col, \
     TypeAlias, List, Tuple, Any, MutableSet, Set, FrozenSet, Dict, INFINITE, LazyRE, \
-    CancelQuery, deprecated, RxType
+    CancelQuery, deprecated, RxType, RX_IDENTIFIER
 
 try:
     import cython
@@ -941,7 +941,9 @@ class Grammar:
                                       and self[name].regexp.pattern[0:3] in ('(?=', '(?!'))
                                   or (isinstance(self[name], SmartRE)
                                       and self[name].pattern[0:3] in ('(?=', '(?!'))))
-                            or (name[0] == ':' and issubclass(eval(name[1:]), Lookahead)))
+                            or (name[0] == ':'
+                                and RX_IDENTIFIER.match(name[1:])  # just don't eval anything!
+                                and issubclass(eval(name[1:]), Lookahead)))
                 except NameError:
                     #  eval(name[1:]) failed, because custom parsers are not visible from here
                     nonlocal parser

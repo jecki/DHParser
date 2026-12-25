@@ -225,6 +225,7 @@ def transformation_factory(t1=None, t2=None, t3=None, t4=None, t5=None):
 
     def real_type(t):
         """get type from string alias, e.g. "Dict" -> typing.Dict."""
+        # TODO: Do we need a sanitizer before calling eval, here
         if isinstance(t, str):          # ensure compatibility with python versions
             return eval(t.replace('unicode', 'str'))  # with alternative type handling.
         elif isinstance(t, ByteString):

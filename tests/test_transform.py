@@ -510,7 +510,7 @@ class TestConstructiveTransformations:
         trans_table = {'A': delimit_children(
             node_maker('d', (node_maker('c', ','), node_maker('l', ' '))))}
         tree = traverse(tree, trans_table)
-        original_result = tree.serialize()
+        original_result = tree.serialize(how='S-expression')
         assert original_result \
             == '(A (B "1") (d (c ",") (l " ")) (B "2") (d (c ",") (l " ")) (B "3"))', \
             original_result
@@ -519,28 +519,28 @@ class TestConstructiveTransformations:
         tree = parse_sxpr('(A (B 1) (B 2) (X 3))').with_pos(0)
         trans_table = {'A': insert(0, node_maker('c', '=>'))}
         tree = traverse(tree, trans_table)
-        result1 = tree.serialize()
+        result1 = tree.serialize(how='S-expression')
         assert result1 == '(A (c "=>") (B "1") (B "2") (X "3"))', result1
 
         trans_table = {'A': insert(4, node_maker('d', '<='))}
         tree = traverse(tree, trans_table)
-        result2 = tree.serialize()
+        result2 = tree.serialize(how='S-expression')
         assert result2 == '(A (c "=>") (B "1") (B "2") (X "3") (d "<="))', result2
         trans_table = {'A': insert(-2, node_maker('e', '|'))}
         tree = traverse(tree, trans_table)
-        result3 = tree.serialize()
+        result3 = tree.serialize(how='S-expression')
         assert result3 == '(A (c "=>") (B "1") (B "2") (e "|") (X "3") (d "<="))', result3
 
         tree = parse_sxpr('(A "")').with_pos(0)
         trans_table = {'A': insert(0, node_maker('B', 'b'))}
         tree = traverse(tree, trans_table)
-        result4 = tree.serialize()
+        result4 = tree.serialize(how='S-expression')
         assert result4 == '(A (B "b"))'
 
         tree = parse_sxpr('(A "")').with_pos(0)
         trans_table = {'A': insert(lambda ctx: None, node_maker('B', 'b'))}
         tree = traverse(tree, trans_table)
-        result5 = tree.serialize()
+        result5 = tree.serialize(how='S-expression')
         assert result5 == '(A)'
 
     def test_positions_of(self):
@@ -553,12 +553,12 @@ class TestConstructiveTransformations:
         tree = parse_sxpr('(A (B 1) (C 2) (D 3))').with_pos(0)
         trans_table = {'A': insert(positions_of('D'), node_maker('X', '0'))}
         tree = traverse(tree, trans_table)
-        result1 = tree.serialize()
+        result1 = tree.serialize(how='S-expression')
         assert result1 == '(A (B "1") (C "2") (X "0") (D "3"))', result1
 
         trans_table = {'A': insert(positions_of('Z'), node_maker('X', '0'))}
         tree = traverse(tree, trans_table)
-        result2 = tree.serialize()
+        result2 = tree.serialize(how='S-expression')
         assert result2 == '(A (B "1") (C "2") (X "0") (D "3"))', result2
 
 

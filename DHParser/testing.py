@@ -48,7 +48,7 @@ from typing import Dict, List, Union, Deque, Optional, cast
 assert sys.version_info >= (3, 6, 0)
 OrderedDict = dict
 
-from DHParser.configuration import get_config_value, set_config_value
+from DHParser.configuration import get_config_value, set_config_value, eval_cfg_value
 from DHParser.error import Error, is_error, PARSER_LOOKAHEAD_MATCH_ONLY, \
     PARSER_LOOKAHEAD_FAILURE_ONLY, MANDATORY_CONTINUATION_AT_EOF, \
     MANDATORY_CONTINUATION_AT_EOF_NON_ROOT, CAPTURE_STACK_NOT_EMPTY_NON_ROOT_ONLY, \
@@ -733,7 +733,7 @@ def grammar_unit(test_unit, parser_factory, transformer_factory, report='REPORT'
                       'Please set it in a the ...Config.ini file. Other than the test-cases, '
                       'the ...Config.ini file is processed before the grammar is recompiled.')
             saved_config_values[key] = get_config_value(key)
-            set_config_value(key, eval(value))
+            set_config_value(key, eval_cfg_value(value))
     except KeyError:
         pass
     serializations = add_default_serializations(serializations)
