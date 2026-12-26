@@ -287,110 +287,111 @@ def del_preset_values(keys: Iterable):
     del_config_values(keys)
 
 
-def find_unescaped(s, ch, start) -> int:
-    i = s.find(ch, start)
-    while i > 0 and s[i - 1] == '\\':
-        k = i - 2
-        for k in range(i - 2, -1, -1):
-            if s[k] != '\\':
-                break
-        if (i - 1 - k) % 2 == 0:
-            i = s.find(ch, i + 1)
-        else:
-            break
-    if i < 0:  i = len(s)
-    return i
-
-
-def eval_cfg_value(value: str):
-    L = len(value)
-    if L >= 16384:
-        raise ValueError("Configuration value too long")
-
-    def find(ch, start) -> int:
-        x = value.find(ch, start)
-        return x if x >= 0 else L
-
-    def next_quote(start):
-        i = min(find_unescaped(value, '"', start), find_unescaped(value, "'", start))
-        c = find('#', start)
-        c_last = L
-        d = start - 1
-        while c < i:
-            d = find('\n', c + 1)
-            i = min(find_unescaped(value, '"', d + 1), find_unescaped(value, "'", d + 1))
-            c_last = c
-            c = find('#', d + 1)
-        return i, c_last
-
-    from ast import literal_eval
-    try:
-        result = literal_eval(value)
-        return result
-    except ValueError:
-        pass
-
-    import json
-    try:
-        result = json.loads(value)
-        return result
-    except json.JSONDecodeError:
-        pass
-    code = []
-    strings = []
-    k = -1
-    i, c = next_quote(0)
-    if c < i and c <= k + 1:
-        c = i
-        k = value.find('\n', 0)
-    while i < L:
-        code.append(value[k + 1:min(i, c)].rstrip())
-        k = find_unescaped(value, value[i], i + 1)
-        if k >= L:
-            raise ValueError(f"String starting at {i} not closed in: {value}")
-        s = value[i: k + 1]
-        if s[0] == "'":
-            s = ''.join(['"', s[1:-1].replace('"', '\\"'), '"'])  # what if quote are already escaped?
-        strings.append(s)
-        i, c = next_quote(k + 1)
-    code.append(value[k + 1: c].rstrip())
-    for i in range(len(code)):
-        code[i] = code[i].replace('True', 'true').replace('False', 'false').replace('None', 'null')
-    no_set = any(snippet.find(':') >= 0 for snippet in code)
-    parts = [code[0]]
-    for i in range(len(strings)):
-        parts.append(strings[i])
-        parts.append(code[i + 1])
-    value = ''.join(parts)
-    try:
-        result = json.loads(value)
-        return result
-    except json.JSONDecodeError as e:
-        if no_set:  raise(e)
-        val = value
-        frozen = False
-        if val[:1] == '{' and val[-1:] == '}':
-            val = val[1:-1]
-        elif val.startswith('frozenset(') and val[-1] == ')':
-            val = val[10:-1]
-            frozen = True
-        elif val.startswith('set(') and val[-1] == ')':
-            val = val[4:-1]
-        if val[:1] == '{' and val[-1:] == '}':
-            val = ''.join(['[', val[1:-1], ']'])
-        if not (val.startswith('[') and val.endswith(']')):
-            val = ''.join(['[', val, ']'])
-        try:
-            result = json.loads(val)
-            return frozenset(result) if frozen else set(result)
-        except json.JSONDecodeError:
-            raise ValueError(f'Undecipherable value {value}. Values must be valid '
-                             f'JSON-data or a frozen(set) or None, True or False.')
+# def find_unescaped(s, ch, start) -> int:
+#     i = s.find(ch, start)
+#     while i > 0 and s[i - 1] == '\\':
+#         k = i - 2
+#         for k in range(i - 2, -1, -1):
+#             if s[k] != '\\':
+#                 break
+#         if (i - 1 - k) % 2 == 0:
+#             i = s.find(ch, i + 1)
+#         else:
+#             break
+#     if i < 0:  i = len(s)
+#     return i
+#
+#
+# def eval_cfg_value(value: str):
+#     L = len(value)
+#     if L >= 16384:
+#         raise ValueError("Configuration value too long")
+#
+#     def find(ch, start) -> int:
+#         x = value.find(ch, start)
+#         return x if x >= 0 else L
+#
+#     def next_quote(start):
+#         i = min(find_unescaped(value, '"', start), find_unescaped(value, "'", start))
+#         c = find('#', start)
+#         c_last = L
+#         d = start - 1
+#         while c < i:
+#             d = find('\n', c + 1)
+#             i = min(find_unescaped(value, '"', d + 1), find_unescaped(value, "'", d + 1))
+#             c_last = c
+#             c = find('#', d + 1)
+#         return i, c_last
+#
+#     from ast import literal_eval
+#     try:
+#         result = literal_eval(value)
+#         return result
+#     except ValueError:
+#         pass
+#
+#     import json
+#     try:
+#         result = json.loads(value)
+#         return result
+#     except json.JSONDecodeError:
+#         pass
+#     code = []
+#     strings = []
+#     k = -1
+#     i, c = next_quote(0)
+#     if c < i and c <= k + 1:
+#         c = i
+#         k = value.find('\n', 0)
+#     while i < L:
+#         code.append(value[k + 1:min(i, c)].rstrip())
+#         k = find_unescaped(value, value[i], i + 1)
+#         if k >= L:
+#             raise ValueError(f"String starting at {i} not closed in: {value}")
+#         s = value[i: k + 1]
+#         if s[0] == "'":
+#             s = ''.join(['"', s[1:-1].replace('"', '\\"'), '"'])  # what if quote are already escaped?
+#         strings.append(s)
+#         i, c = next_quote(k + 1)
+#     code.append(value[k + 1: c].rstrip())
+#     for i in range(len(code)):
+#         code[i] = code[i].replace('True', 'true').replace('False', 'false').replace('None', 'null')
+#     no_set = any(snippet.find(':') >= 0 for snippet in code)
+#     parts = [code[0]]
+#     for i in range(len(strings)):
+#         parts.append(strings[i])
+#         parts.append(code[i + 1])
+#     value = ''.join(parts)
+#     try:
+#         result = json.loads(value)
+#         return result
+#     except json.JSONDecodeError as e:
+#         if no_set:  raise(e)
+#         val = value
+#         frozen = False
+#         if val[:1] == '{' and val[-1:] == '}':
+#             val = val[1:-1]
+#         elif val.startswith('frozenset(') and val[-1] == ')':
+#             val = val[10:-1]
+#             frozen = True
+#         elif val.startswith('set(') and val[-1] == ')':
+#             val = val[4:-1]
+#         if val[:1] == '{' and val[-1:] == '}':
+#             val = ''.join(['[', val[1:-1], ']'])
+#         if not (val.startswith('[') and val.endswith(']')):
+#             val = ''.join(['[', val, ']'])
+#         try:
+#             result = json.loads(val)
+#             return frozenset(result) if frozen else set(result)
+#         except json.JSONDecodeError:
+#             raise ValueError(f'Undecipherable value {value}. Values must be valid '
+#                              f'JSON-data or a frozen(set) or None, True or False.')
 
 
 def ingest_config_data(config, sources=''):
     """Ingests configuration-data from a Python-STL
     configparser.ConfigParser-object."""
+    from ast import literal_eval
     errors = []
     access_presets()
     for section in config.sections():
@@ -398,11 +399,11 @@ def ingest_config_data(config, sources=''):
         try:
             if section.lower() == "dhparser":
                 for variable, value in config[section].items():
-                    set_preset_value(f"{variable}", eval_cfg_value(value))
+                    set_preset_value(f"{variable}", literal_eval(value))
             else:
                 for variable, value in config[section].items():
                     set_preset_value(f"{section}.{variable}",
-                                     eval_cfg_value(value),
+                                     literal_eval(value),
                                      allow_new_key=True)
         except ValueError as e:
             errors.append(f'Key "{variable}" in section "{section}": {' '.join(e.args)}')

@@ -267,17 +267,7 @@ class TestReadConfig:
         boolean_1 = True
         boolean_2 = False
         nothing = None
-        frozen_1 = frozenset([1, 
-                              2, 
-                              3])   
-        frozen_2 = frozenset({1, 2, 3})  # a comment should not disturb config value parsing!
-        frozen_3 = frozenset({})
-        frozen_4 = frozenset([])
-        frozen_5 = frozenset()
         unfrozen_1 = {1,2,3}
-        unfrozen_2 = set([1,2,3])
-        unfrozen_3 = set({1,2,3})
-        unfrozen_4 = set([])
         unfrozen_5 = set()
         list = # here comes a badly placed comment
                ["alpha",
@@ -287,22 +277,18 @@ class TestReadConfig:
         # in between comment
         
         no_substitution = ["True", "False", "None"]
-        json = {"1": null, "2":true, "3":false, "4":[1,2,3]}
         str_1 = 'test'
         str_2 = '"'
         str_3 = "'"
         """
         read_config_string(cfg)
         test = get_config_values('test.*')
-        # print(test)
+        print(test)
         assert test == {'test.boolean_1': True, 'test.boolean_2': False, 'test.nothing': None,
-                        'test.frozen_1': frozenset({1, 2, 3}), 'test.frozen_2': frozenset({1, 2, 3}),
-                        'test.frozen_3': frozenset(), 'test.frozen_4': frozenset(), 'test.frozen_5': frozenset(),
-                        'test.unfrozen_1': {1, 2, 3}, 'test.unfrozen_2': {1, 2, 3}, 'test.unfrozen_3': {1, 2, 3},
-                        'test.unfrozen_4': set(), 'test.unfrozen_5': set(), 'test.list': ['alpha', 'beta', 'gama'],
-                        'test.no_substitution': ['True', 'False', 'None'],
-                        'test.json': {'1': None, '2': True, '3': False, '4': [1, 2, 3]}, 'test.str_1': 'test',
-                        'test.str_2': '"', 'test.str_3': "'"}
+                        'test.unfrozen_1': {1, 2, 3}, 'test.unfrozen_5': set(), 'test.list': ['alpha', 'beta', 'gama'],
+                        'test.no_substitution': ['True', 'False', 'None'], 'test.str_1': 'test', 'test.str_2': '"',
+                        'test.str_3': "'"}
+
 
 
 

@@ -81,9 +81,9 @@ class XMLGrammar(Grammar):
         syntax_tree = parser(source_code)
     """
     element = Forward()
-    source_hash__ = "44443604c07afdba48d710fa558c891c"
+    source_hash__ = "6eac6fd80699a9b74a2d14108569cc7d"
     early_tree_reduction__ = CombinedParser.MERGE_TREETOPS
-    disposable__ = re.compile('(?:NameChars$|Reference$|CData$|CommentChars$|PubidCharsSingleQuoted$|Misc$|EOF$|VersionNum$|EncName$|NameStartChar$|PubidChars$)')
+    disposable__ = re.compile('(?:EncName$|EOF$|VersionNum$|NameChars$|PubidCharsSingleQuoted$|Misc$|PubidChars$|Reference$|CData$|NameStartChar$|CommentChars$)')
     static_analysis_pending__ = []  # type: List[bool]
     parser_initialization__ = ["upon instantiation"]
     COMMENT__ = r''

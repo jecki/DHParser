@@ -110,8 +110,8 @@ class LyrikGrammar(Grammar):
         parser = Lyrik()
         syntax_tree = parser(source_code)
     """
-    source_hash__ = "7a0245913501cc52e7a526bba2ebd0fa"
-    disposable__ = re.compile('(?:wortfolge$|ziel$|JAHRESZAHL$|ZEICHENFOLGE$|LEERRAUM$|ENDE$)')
+    source_hash__ = "593794c2490f890eeaac076ff8d62921"
+    disposable__ = re.compile('(?:LEERRAUM$|wortfolge$|ziel$|ENDE$|ZEICHENFOLGE$|JAHRESZAHL$)')
     static_analysis_pending__ = []  # type: List[bool]
     parser_initialization__ = ["upon instantiation"]
     COMMENT__ = r''

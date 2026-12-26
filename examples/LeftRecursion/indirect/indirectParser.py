@@ -115,7 +115,7 @@ class indirectGrammar(Grammar):
         syntax_tree = parser(source_code)
     """
     A = Forward()
-    source_hash__ = "6db98991c53eb54f283fa966f8ad5ed5"
+    source_hash__ = "44b4b42b2d9f9c4f6ed75f354429a895"
     disposable__ = re.compile('$.')
     static_analysis_pending__ = []  # type: List[bool]
     parser_initialization__ = ["upon instantiation"]

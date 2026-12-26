@@ -197,9 +197,9 @@ class reGrammar(Grammar):
     _entity = Forward()
     _item = Forward()
     sequence = Forward()
-    source_hash__ = "98d31dfab3e03db094cf2088da8b1039"
+    source_hash__ = "7bc737c15eabb16f141075e886af2b5a"
     early_tree_reduction__ = CombinedParser.MERGE_LEAVES
-    disposable__ = re.compile('(?:BS$|_grpChars$|_chars$|_escape$|_illegal$|_extension$|_reEsc$|_special$|_nibble$|_char$|_item$|_number$|_escapedCh$|_csEsc$|EOF$|_grpChar$|_grpItem$|_octal$|_ch$|_entity$|_anyChar$|_group$)')
+    disposable__ = re.compile('(?:_ch$|EOF$|_escapedCh$|_extension$|_char$|_grpItem$|_grpChar$|_number$|_escape$|_item$|_nibble$|_reEsc$|_csEsc$|BS$|_anyChar$|_entity$|_chars$|_special$|_grpChars$|_octal$|_illegal$|_group$)')
     static_analysis_pending__ = []  # type: List[bool]
     parser_initialization__ = ["upon instantiation"]
     COMMENT__ = r''

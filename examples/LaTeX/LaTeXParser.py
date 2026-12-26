@@ -104,7 +104,7 @@ class LaTeXGrammar(Grammar):
     paragraph = Forward()
     param_block = Forward()
     tabular_config = Forward()
-    source_hash__ = "a596f3c5e025abd186633d9fcce2bfb7"
+    source_hash__ = "eb75cf8e3d033375904b4e5fb163c863"
     early_tree_reduction__ = CombinedParser.MERGE_TREETOPS
     disposable__ = re.compile('_\\w+')
     static_analysis_pending__ = []  # type: List[bool]

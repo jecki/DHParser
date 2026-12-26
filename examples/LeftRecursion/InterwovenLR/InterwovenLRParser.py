@@ -116,7 +116,7 @@ class InterwovenLRGrammar(Grammar):
     """
     E = Forward()
     G = Forward()
-    source_hash__ = "ba5a3ce8ca51df943eb6ff900d8cdb1b"
+    source_hash__ = "ac0e77fc3e997f604ec3dc0675139ebc"
     disposable__ = re.compile('$.')
     static_analysis_pending__ = []  # type: List[bool]
     parser_initialization__ = ["upon instantiation"]
