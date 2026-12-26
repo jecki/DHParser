@@ -456,8 +456,16 @@ no_word_border = Node('alternative', (Node('sequence', (Node('lookaround', (Node
 
 
 class FlagProcessing(Compiler):
-    """Compiler for the abstract-syntax-tree of a 
-        re source file.
+    """Processes flag in the AST. In the course of flag-processing
+    all flag-nodes will be eliminated rather a flags-attribute will be
+    added to those node where flags change. The flags-attribute contains
+    all flags that are changed at this node. It is supplemented by an
+    effective_flags-attribute that contains all flags that are active
+    at this node (as a result of this change and all earlier changes).
+
+    Changes of attributes remain in effect for all descendants until
+    they are eventually overwritten by another change of flags in
+    a descendant.
     """
 
     def __init__(self):
