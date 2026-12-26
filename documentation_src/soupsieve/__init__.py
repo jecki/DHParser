@@ -50,7 +50,7 @@ def compile(  # noqa: A001
     *,
     custom: Mapping[str, str | ct.SelectorList] | None = None,
     ignore: Iterable[str] | None = None,
-    max_selectors: int = cp.SELECTOR_LIMIT,
+    max_selectors: int | None = None,
     **kwargs: Any
 ) -> cm.SoupSieve:
     """Compile CSS pattern."""
@@ -62,15 +62,30 @@ def compile(  # noqa: A001
             raise ValueError("Cannot process 'namespaces' argument on a compiled selector list")
         elif custom is not None:
             raise ValueError("Cannot process 'custom' argument on a compiled selector list")
+        elif ignore is not None:
+            raise ValueError("Cannot process 'ignore' argument on a compiled selector list")
+        elif max_selectors is not None:
+            raise ValueError("Cannot process 'max_selectors' argument on a compiled selector list")
         return pattern
+
+    if max_selectors is None:
+        max_selectors = cp.SELECTOR_LIMIT
+
+    if ignore is not None:
+        # An iterator can only be read once, and the names are part of the cache key. The parser normalizes them,
+        # and doing it here as well would resolve escapes twice.
+        ignore = tuple(ignore)
 
     return cp._cached_css_compile(
         pattern,
         ct.Namespaces(namespaces) if namespaces is not None else namespaces,
         ct.CustomSelectors(
-            cast('dict[str, str | ct.SelectorList]', custom), max_selectors=max_selectors
+            cast('dict[str, str | ct.SelectorList]', custom),
+            max_selectors=max_selectors,
+            ignore=ignore,
+            flags=flags
         ) if custom is not None and not isinstance(custom, ct.CustomSelectors) else custom,
-        tuple(i.lower() for i in ignore) if ignore is not None else ignore,
+        ignore,
         flags,
         max_selectors
     )
@@ -90,7 +105,7 @@ def closest(
     *,
     custom: Mapping[str, str | ct.SelectorList] | None = None,
     ignore: Iterable[str] | None = None,
-    max_selectors: int = cp.SELECTOR_LIMIT,
+    max_selectors: int | None = None,
     **kwargs: Any
 ) -> bs4.Tag | None:
     """Match closest ancestor."""
@@ -114,7 +129,7 @@ def match(
     *,
     custom: Mapping[str, str | ct.SelectorList] | None = None,
     ignore: Iterable[str] | None = None,
-    max_selectors: int = cp.SELECTOR_LIMIT,
+    max_selectors: int | None = None,
     **kwargs: Any
 ) -> bool:
     """Match node."""
@@ -138,7 +153,7 @@ def filter(  # noqa: A001
     *,
     custom: Mapping[str, str | ct.SelectorList] | None = None,
     ignore: Iterable[str] | None = None,
-    max_selectors: int = cp.SELECTOR_LIMIT,
+    max_selectors: int | None = None,
     **kwargs: Any
 ) -> list[bs4.Tag]:
     """Filter list of nodes."""
@@ -162,7 +177,7 @@ def select_one(
     *,
     custom: Mapping[str, str | ct.SelectorList] | None = None,
     ignore: Iterable[str] | None = None,
-    max_selectors: int = cp.SELECTOR_LIMIT,
+    max_selectors: int | None = None,
     **kwargs: Any
 ) -> bs4.Tag | None:
     """Select a single tag."""
@@ -187,7 +202,7 @@ def select(
     *,
     custom: Mapping[str, str | ct.SelectorList] | None = None,
     ignore: Iterable[str] | None = None,
-    max_selectors: int = cp.SELECTOR_LIMIT,
+    max_selectors: int | None = None,
     **kwargs: Any
 ) -> list[bs4.Tag]:
     """Select the specified tags."""
@@ -212,7 +227,7 @@ def iselect(
     *,
     custom: Mapping[str, str | ct.SelectorList] | None = None,
     ignore: Iterable[str] | None = None,
-    max_selectors: int = cp.SELECTOR_LIMIT,
+    max_selectors: int | None = None,
     **kwargs: Any
 ) -> Iterator[bs4.Tag]:
     """Iterate the specified tags."""
