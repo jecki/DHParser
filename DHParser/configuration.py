@@ -304,6 +304,8 @@ def find_unescaped(s, ch, start) -> int:
 
 def eval_cfg_value(value: str):
     L = len(value)
+    if L >= 16384:
+        raise ValueError("Configuration value too long")
 
     def find(ch, start) -> int:
         x = value.find(ch, start)
@@ -320,6 +322,13 @@ def eval_cfg_value(value: str):
             c_last = c
             c = find('#', d + 1)
         return i, c_last
+
+    from ast import literal_eval
+    try:
+        result = literal_eval(value)
+        return result
+    except ValueError:
+        pass
 
     import json
     try:

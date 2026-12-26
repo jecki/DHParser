@@ -1,3 +1,10 @@
+DHParser Version 1.9.13 (27.12.2026)
+....................................
+- security fix (CWE-95): configuration.read_local_config()
+  ran the risk of calling untrusted Python-code by using
+  Python's eval() for parsing values from configuration
+  .ini-files
+
 DHParser Version 1.9.12 (18.12.2026)
 ....................................
 - hotfix: regression error could cause failing tests to crash
