@@ -109,8 +109,8 @@ class FlexibleEBNFGrammar(Grammar):
     countable = Forward()
     element = Forward()
     expression = Forward()
-    source_hash__ = "2af47707ec265f86c960016cdf647c44"
-    disposable__ = re.compile('(?:ANY_SUFFIX$|MOD_SEP$|EOF$|FOLLOW_UP$|countable$|MOD_SYM$|component$|pure_elem$|is_mdef$|no_range$)')
+    source_hash__ = "f01545b9da354d9eaae37264488907e0"
+    disposable__ = re.compile('(?:ANY_SUFFIX$|pure_elem$|component$|MOD_SEP$|FOLLOW_UP$|EOF$|no_range$|is_mdef$|MOD_SYM$|countable$)')
     static_analysis_pending__ = []  # type: List[bool]
     parser_initialization__ = ["upon instantiation"]
     error_messages__ = {'definition': [(re.compile(r','), 'Delimiter "," not expected in definition!\\nEither this was meant to be a directive and the directive symbol @ is missing\\nor the error is due to inconsistent use of the comma as a delimiter\\nfor the elements of a sequence.')]}

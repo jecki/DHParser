@@ -116,7 +116,7 @@ class ArithmeticGrammar(Grammar):
         syntax_tree = parser(source_code)
     """
     expression = Forward()
-    source_hash__ = "df9f19b0854c0316c739d26aa9bbabf0"
+    source_hash__ = "7e78c43974b44a28d0edbb9f50678124"
     disposable__ = re.compile('$.')
     static_analysis_pending__ = []  # type: List[bool]
     parser_initialization__ = ["upon instantiation"]

@@ -303,19 +303,39 @@ def find_unescaped(s, ch, start) -> int:
 
 
 def eval_cfg_value(value: str):
+    L = len(value)
+
+    def find(ch, start) -> int:
+        x = value.find(ch, start)
+        return x if x >= 0 else L
+
+    def next_quote(start):
+        i = min(find_unescaped(value, '"', start), find_unescaped(value, "'", start))
+        c = find('#', start)
+        c_last = L
+        d = start - 1
+        while c < i:
+            d = find('\n', c + 1)
+            i = min(find_unescaped(value, '"', d + 1), find_unescaped(value, "'", d + 1))
+            c_last = c
+            c = find('#', d + 1)
+        return i, c_last
+
     import json
     try:
         result = json.loads(value)
         return result
     except json.JSONDecodeError:
         pass
-    L = len(value)
     code = []
     strings = []
     k = -1
-    i = min(find_unescaped(value, '"', 0), find_unescaped(value, "'", 0))
+    i, c = next_quote(0)
+    if c < i and c <= k + 1:
+        c = i
+        k = value.find('\n', 0)
     while i < L:
-        code.append(value[k + 1:i])
+        code.append(value[k + 1:min(i, c)].rstrip())
         k = find_unescaped(value, value[i], i + 1)
         if k >= L:
             raise ValueError(f"String starting at {i} not closed in: {value}")
@@ -323,8 +343,8 @@ def eval_cfg_value(value: str):
         if s[0] == "'":
             s = ''.join(['"', s[1:-1].replace('"', '\\"'), '"'])  # what if quote are already escaped?
         strings.append(s)
-        i = min(find_unescaped(value, '"', k + 1), find_unescaped(value, "'", k + 1))
-    code.append(value[k + 1: L])
+        i, c = next_quote(k + 1)
+    code.append(value[k + 1: c].rstrip())
     for i in range(len(code)):
         code[i] = code[i].replace('True', 'true').replace('False', 'false').replace('None', 'null')
     no_set = any(snippet.find(':') >= 0 for snippet in code)

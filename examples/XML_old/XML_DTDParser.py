@@ -108,7 +108,7 @@ class XML_DTDGrammar(Grammar):
     element = Forward()
     extSubsetDecl = Forward()
     ignoreSectContents = Forward()
-    source_hash__ = "2ae0144822ce49860ca42fb5b8197d79"
+    source_hash__ = "c1ae7b79ac4e3e6be2e332e67795b6bd"
     disposable__ = re.compile('$.')
     static_analysis_pending__ = []  # type: List[bool]
     parser_initialization__ = ["upon instantiation"]

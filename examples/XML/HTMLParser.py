@@ -108,9 +108,9 @@ class HTMLGrammar(Grammar):
         syntax_tree = parser(source_code)
     """
     element = Forward()
-    source_hash__ = "0074f8d529cdf6f57375e3a413dcb853"
+    source_hash__ = "b4334ad7e693872762441c1309845198"
     early_tree_reduction__ = CombinedParser.MERGE_TREETOPS
-    disposable__ = re.compile('(?:BOM$|prolog$|VersionNum$|PubidCharsSingleQuoted$|NameChars$|CommentChars$|NameStartChar$|PubidChars$|EncName$|Reference$|EOF$|Misc$|tagContent$|CData$)')
+    disposable__ = re.compile('(?:EncName$|NameStartChar$|EOF$|tagContent$|VersionNum$|BOM$|NameChars$|Reference$|CData$|CommentChars$|PubidChars$|PubidCharsSingleQuoted$|prolog$|Misc$)')
     static_analysis_pending__ = []  # type: List[bool]
     parser_initialization__ = ["upon instantiation"]
     error_messages__ = {'tagContent': [('', "syntax error in tag-name of opening or empty tag:  {1}")],

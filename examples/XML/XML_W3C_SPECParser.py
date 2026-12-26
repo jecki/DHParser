@@ -117,7 +117,7 @@ class XML_W3C_SPECGrammar(Grammar):
     element = Forward()
     extSubsetDecl = Forward()
     ignoreSectContents = Forward()
-    source_hash__ = "d8a2f3ed840cd222a32f4a0af901a7ce"
+    source_hash__ = "c7a78d81ce2553373b233709a9cbe428"
     disposable__ = re.compile('$.')
     static_analysis_pending__ = []  # type: List[bool]
     parser_initialization__ = ["upon instantiation"]

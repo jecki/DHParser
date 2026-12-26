@@ -267,8 +267,10 @@ class TestReadConfig:
         boolean_1 = True
         boolean_2 = False
         nothing = None
-        frozen_1 = frozenset([1, 2, 3])
-        frozen_2 = frozenset({1, 2, 3})
+        frozen_1 = frozenset([1, 
+                              2, 
+                              3])   
+        frozen_2 = frozenset({1, 2, 3})  # a comment should not disturb config value parsing!
         frozen_3 = frozenset({})
         frozen_4 = frozenset([])
         frozen_5 = frozenset()
@@ -277,7 +279,13 @@ class TestReadConfig:
         unfrozen_3 = set({1,2,3})
         unfrozen_4 = set([])
         unfrozen_5 = set()
-        list = ["alpha", "beta", "gama"]
+        list = # here comes a badly placed comment
+               ["alpha",
+                "beta",    # a comment should not disturb config value parsing!
+                "gama"]    # a further comment
+                
+        # in between comment
+        
         no_substitution = ["True", "False", "None"]
         json = {"1": null, "2":true, "3":false, "4":[1,2,3]}
         str_1 = 'test'
@@ -286,7 +294,7 @@ class TestReadConfig:
         """
         read_config_string(cfg)
         test = get_config_values('test.*')
-        print(test)
+        # print(test)
         assert test == {'test.boolean_1': True, 'test.boolean_2': False, 'test.nothing': None,
                         'test.frozen_1': frozenset({1, 2, 3}), 'test.frozen_2': frozenset({1, 2, 3}),
                         'test.frozen_3': frozenset(), 'test.frozen_4': frozenset(), 'test.frozen_5': frozenset(),

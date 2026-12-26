@@ -116,8 +116,8 @@ class Arithmetic5Grammar(Grammar):
     """
     expression = Forward()
     term = Forward()
-    source_hash__ = "9c03d20b545f9432431ec59f45d32a5c"
-    disposable__ = re.compile('(?:factor$|expression$|term$)')
+    source_hash__ = "dbd780c45db527c82477186f676c4c6d"
+    disposable__ = re.compile('(?:term$|factor$|expression$)')
     static_analysis_pending__ = []  # type: List[bool]
     parser_initialization__ = ["upon instantiation"]
     COMMENT__ = r''

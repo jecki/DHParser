@@ -111,9 +111,9 @@ class XMLGrammar(Grammar):
         syntax_tree = parser(source_code)
     """
     element = Forward()
-    source_hash__ = "1ce5849ccd9d2d9d76c1e56beaa66440"
+    source_hash__ = "2e973c599ac2d7e928b7c71ac0877ed3"
     early_tree_reduction__ = CombinedParser.MERGE_TREETOPS
-    disposable__ = re.compile('(?:EncName$|tagContent$|BOM$|XmlPIAtts$|CommentChars$|PubidCharsSingleQuoted$|CData$|EOF$|prolog$|Reference$|VersionNum$|NameStartChar$|Misc$|PubidChars$|NameChars$)')
+    disposable__ = re.compile('(?:PubidChars$|NameStartChar$|NameChars$|EOF$|BOM$|Reference$|tagContent$|VersionNum$|CData$|Misc$|XmlPIAtts$|PubidCharsSingleQuoted$|CommentChars$|EncName$|prolog$)')
     static_analysis_pending__ = []  # type: List[bool]
     parser_initialization__ = ["upon instantiation"]
     error_messages__ = {'tagContent': [('', "syntax error in tag-name of opening or empty tag:  {1}")],
