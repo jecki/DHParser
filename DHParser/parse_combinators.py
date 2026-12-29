@@ -2914,8 +2914,10 @@ class Forward(ForwardBase):
         This is needed for checking if an overspill has occured.
 
     The Forward parser class contains an algorithm to handle left-recursive
-    grammars. See it's __call__()-method. The algorithm handles direct and indirect
-    left-recursion, but not interwoven left-recursion!
+    grammars. See it's __call__()-method. The algorithm is an adaptation of 
+    Luke Hutchinson's `Squirrelparser <https://github.com/lukehutch/squirrelparser>`_
+    and handles pretty much any kind of left-recursion, e.g. direct, indirect, 
+    intervoven, monotinic. See Hutchinson's paper and test-suite for details.
     """
 
     def __init__(self):
@@ -3119,9 +3121,9 @@ class SimpleForwardRecursive(ForwardBase):
         from :py:meth:`Parser.__call__`.
 
         The algorithm for avoiding infinite loops in left-recursive grammars roughly follows:
-        https://medium.com/@gvanrossum_83706/left-recursive-peg-grammars-65dab3c580e1
+        `<https://medium.com/@gvanrossum_83706/left-recursive-peg-grammars-65dab3c580e1>`_
         See also:
-        https://tinlizzie.org/VPRIPapers/tr2007002_packrat.pdf
+        `<https://tinlizzie.org/VPRIPapers/tr2007002_packrat.pdf>`_ 
         """
         grammar = self._grammar
 
@@ -3256,9 +3258,9 @@ class SimpleForwardIterative(ForwardBase):
         from :py:meth:`Parser.__call__`.
 
         The algorithm for avoiding infinite loops in left-recursive grammars roughly follows:
-        https://medium.com/@gvanrossum_83706/left-recursive-peg-grammars-65dab3c580e1
+        `<https://medium.com/@gvanrossum_83706/left-recursive-peg-grammars-65dab3c580e1>`_ 
         See also:
-        https://tinlizzie.org/VPRIPapers/tr2007002_packrat.pdf
+        `<https://tinlizzie.org/VPRIPapers/tr2007002_packrat.pdf>`_
         """
         grammar = self._grammar
 
