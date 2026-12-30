@@ -367,6 +367,37 @@ class TestInfiLoopsAndRecursion:
                 assert not result.errors, f"{p_rule}  {doc}  {result.errors}"
                 assert result.content == doc
 
+    def test_left_recursive_cycle_can_be_entered_at_any_symbol(self):
+        """No matter at which symbol a left-recursive cycle is entered, it is this symbol's
+        match that must grow. Otherwise, another symbol of the cycle consumes everything."""
+        cycle = """
+            primary = call | attr | name
+            call = primary '()'
+            attr = primary '.' name
+            name = /[a-z]+/
+            """
+        for start, documents in (('primary', ('f', 'f()', 'a.b', 'a.b()()', 'a().b.c()')),
+                                 ('call', ('f()', 'f()()', 'a.b()()')),
+                                 ('attr', ('a.b', 'a.b.c', 'a().b'))):
+            parser = create_parser(f"statement = {start}" + cycle)
+            for doc in documents:
+                result = parser(doc)
+                assert not result.errors, f"{start}  {doc}  {result.errors}"
+                assert result.content == doc
+        parser = create_parser("statement = call" + cycle)
+        assert flatten_sxpr(parser('f()()').as_sxpr()) == '(statement (call (primary ' \
+            '(call (primary (name "f")) (:Text "()"))) (:Text "()")))'
+        assert parser('a.b').errors  # not a call
+
+        parser = create_parser("""
+            S = sum '=' sum
+            expr = sum | num
+            sum = expr '+' num
+            num = /[0-9]+/
+            """)
+        assert not parser('1+2+3=4+2').errors
+        assert parser('6=4+2').errors
+
     def test_nested_growth_continues_from_previous_match(self):
         """If a left-recursive match grows inside another growing match, it must not
         start from scratch in each iteration of the outer match."""
@@ -388,6 +419,34 @@ class TestInfiLoopsAndRecursion:
             """)
         result = parser('cca')
         assert not result.errors, str(result.errors)
+
+    def test_interwoven_recursion_in_linear_time(self):
+        """Matches must be memoized, once all recursive parsers have finished growing at
+        their location. Otherwise, the run-time increases exponentially."""
+        parser = create_parser("""
+            S = B 'c' | A
+            A = S 'a' | B 'c' S | 'b'
+            B = 'c' 'b' | A S
+            """)
+        calls = 0
+        forward_call = Forward.__call__
+
+        def count_calls(self, location):
+            nonlocal calls
+            calls += 1
+            return forward_call(self, location)
+
+        numbers = []
+        Forward.__call__ = count_calls
+        try:
+            for doc in ('b', 'bb', 'bbb', 'bbbb'):
+                calls = 0
+                parser(doc, complete_match=False)
+                numbers.append(calls)
+        finally:
+            Forward.__call__ = forward_call
+        increase = [b - a for a, b in zip(numbers, numbers[1:])]
+        assert increase[0] > 0 and increase[0] == increase[1] == increase[2], str(numbers)
 
     def test_left_recursion_not_stopped_by_failure_at_eof(self):
         """A parser that fails at the very end of the document while trying a different
@@ -2397,7 +2456,8 @@ class TestDropPropagation:
             assert not parser.ex.drop_content
             assert parser.expr.drop_content
             assert parser.tr.drop_content
-            assert parser.tr.parsers[0].drop_content
+            # tr is left-recursive and, therefore, wrapped by a Forward-parser
+            assert parser.tr.parser.parsers[0].drop_content
         finally:
             set_config_value('left_recursion', lr)
 

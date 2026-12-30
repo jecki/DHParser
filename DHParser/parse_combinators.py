@@ -2984,6 +2984,7 @@ class Forward(ForwardBase):
             if history_tracking:  self.tracer_memo(self, location, sapling)
             return (None, location) if sapling is SEED else sapling
 
+        grammar.forward_parsers__[id(self)] = self
         save_suspend_memoization = grammar.suspend_memoization__
         grammar.suspend_memoization__ = NO_SUSPENSION
         seeds_used = NO_SUSPENSION  # seeds that were used in any of the iterations
@@ -2996,17 +2997,30 @@ class Forward(ForwardBase):
 
         self.seed[location] = [(SEED, 0)]  # fail on the first recursion
         result: ParsingResult = None, location
-        if save_use_memo and location in self.previous:
-            # Continue from the previous match, unless a calling parser is being retried
-            # in order to find a shorter match.
+        # Continue from the previous match, unless a calling parser is being retried
+        # in order to find a shorter match.
+        continued = bool(save_use_memo and location in self.previous)
+        if continued:
             result, previous_seeds = self.previous[location]
-            seeds_used |= previous_seeds
+            # Seeds of parsers that have finished growing at this location are not
+            # preliminary, any more. (Otherwise, the result would never be memoized.)
+            seeds_used |= {fw_id for fw_id in previous_seeds
+                           if grammar.forward_parsers__[fw_id].iteration[location] >= 0}
             self.seed[location].append((result, 0))
 
         while True:
             iteration = 0
             self.iteration[location] = 0
             next_result: ParsingResult = self._parse_proxy(location)  # self.parser(location)
+            if continued and next_result[1] <= result[1]:
+                # The previous match does not grow any further. It may even be out of date,
+                # because the seeds of the calling parsers have changed. So, start afresh.
+                continued = False
+                seeds_used |= grammar.suspend_memoization__
+                grammar.suspend_memoization__ = NO_SUSPENSION
+                result = None, location
+                self.seed[location] = [(SEED, 0)]
+                continue
             if grammar.use_memo__ or next_result[0] is not None:
                 if location in visited:
                     result = visited[location]

@@ -435,6 +435,9 @@ class Grammar:
     :ivar recursion_limit_hit\__: True, if Python's recursion limit has been hit
                 while parsing. In this case left-recursive matches do not grow, any more.
 
+    :ivar forward_parsers\__: A mapping of ids to those Forward-parsers that have been
+                called during the parsing-process. (See ``suspend_memoization__``.)
+
     :ivar associated_symbol_cache\__: A cache for the :py:meth:`associated_symbol__` -method.
 
     :ivar memo\__: A temporary memo for the deepcopy-calls inside the constructor.
@@ -859,6 +862,7 @@ class Grammar:
         self.last_rb__loc__: int = -2
         self.suspend_memoization__: FrozenSet[int] = NO_SUSPENSION
         self.recursion_limit_hit__: bool = False
+        self.forward_parsers__: Dict[int, Parser] = dict()
         self.use_memo__: int = -1  # True
         # support for call stack tracing
         self.call_stack__: List[CallItem] = []  # name, location

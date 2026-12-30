@@ -4,12 +4,15 @@ This document explains how DHParser's parsing-expression-grammar (PEG) parsers
 handle left-recursive grammars, and why the method works. It is addressed to
 readers who want to understand or modify the code.
 
-The algorithm is spread over two methods that must be read together:
+The algorithm is spread over two methods that must be read together, and it relies
+on an analysis of the grammar at compile time:
 
 - `Forward.__call__()` in `DHParser/parse_combinators.py` detects recursion and
   grows the match.
 - `Parser.__call__()` in `DHParser/parse_base.py` decides which results may be
   memoized while a match is still growing.
+- `left_recursive_symbols()` in `DHParser/ebnf.py` determines which rules must be
+  `Forward` parsers.
 
 ## Credits
 
@@ -119,11 +122,41 @@ A result is a pair `(node, next_location)`. A failed match is `(None, location)`
 
 DHParser grammars are Python classes, in which a parser can only refer to
 parsers defined before it. If rules refer to each other in a circle, at least
-one of them must be declared in advance with `Forward()`. Hence **every cycle
-passes through at least one `Forward` parser**. Detecting recursion there is enough
-to rule out infinite recursion. It is *not* always enough to find the right match,
-see [Known limitations](#known-limitations). For Figure (b) of the paper, `A = B | 'x'`, `B = A 'y' | A 'x'`,
-the generated parser contains only one, for `A`.
+one of them must be declared in advance with `Forward()`. Hence every cycle
+passes through at least one `Forward` parser. This is enough to rule out infinite
+recursion, but not to find the right match. Consider the text `f()` and
+
+    statement = call
+    primary   = call | name
+    call      = primary '()'
+    name      = /[a-z]+/
+
+If only `primary` were a `Forward` parser, it would grow on its own when `call` is
+parsed, until it has consumed all of `f()`. Nothing would be left for the `'()'` of
+`call`. The rule at which the cycle is entered must grow, and any rule of the cycle
+can be the entry. Therefore, the compiler turns **every left-recursive rule** into a
+`Forward` parser, here `primary` and `call`. (This applies to `left_recursion = "full"`
+only. The other algorithms get by with the declarations that Python requires.)
+
+### How left-recursive rules are found
+
+A rule is left-recursive if it can reach itself without any text being consumed.
+`left_recursive_symbols()` determines this in three steps:
+
+1. **Which parsers are nullable**, i.e. can match without consuming text? Options,
+   repetitions and lookaheads always are, a sequence is if all its parts are, an
+   alternative if at least one is, and a regular expression if its minimum length is
+   zero. Since rules refer to each other, the step is repeated until no further
+   nullable rule is found.
+2. **Which rules can a rule call at its own starting position?** In a sequence, this
+   is the first item and each following item, as long as everything before it is
+   nullable. For all other parsers it is their entire content.
+3. **Which rules can reach themselves** by following these calls?
+
+In case of doubt, for example with custom parsers or retrieved variables, a parser counts
+as nullable. A superfluous `Forward` parser only costs a little time, while a missing one
+can lead to wrong matches. Recursion in brackets, as in `group = '(' expr ')'`, is not
+left-recursive, because the bracket consumes text.
 
 ## 4. `Forward.__call__`: detecting and growing
 
@@ -149,9 +182,14 @@ def __call__(self, location):
     self.iteration[location] = 0
     result = (None, location)
     if location in self.previous:              # continue from the previous match
-        result, seeds_used = self.previous[location]
+        result, previous_seeds = self.previous[location]
+        seeds_used = seeds_of_parsers_still_growing_here(previous_seeds)
         self.seed[location].append((result, 0))
     next_result = self.parser(location)
+    if previous_match_was_used and next_result[1] <= result[1]:
+        result = (None, location)              # no progress: start afresh
+        self.seed[location] = [(SEED, 0)]
+        next_result = self.parser(location)
 
     # (4) Grow as long as the match becomes longer
     while next_result[1] > result[1]:
@@ -198,9 +236,14 @@ Some details deserve attention:
 - **Continuing from the previous match.** If the result depends on foreign seeds, it
   cannot be memoized, but it is kept in `previous`. When the parser is called again,
   because the other parser's match has grown, it continues from there (see
-  "Interwoven recursion" below). There are two exceptions: The previous match is not
+  "Interwoven recursion" below). If this yields no progress, it starts afresh, because
+  the previous match may be out of date. There are two exceptions: The previous match is not
   used during a retry (section 6), because then a shorter match is wanted, and it is
   not kept if variables were captured.
+- **Only seeds of parsers that are still growing count.** The previous match may depend
+  on the seed of a parser that has finished growing at this location in the meantime. Its
+  `id` is dropped. Otherwise, the result would never be memoized, and the run time could
+  increase exponentially.
 - **Recursion limit.** If Python's recursion limit has been hit, the result is
   unusable. Growing then stops (`recursion_limit_hit__`), because further attempts
   could take exponentially long.
@@ -284,6 +327,18 @@ and the text `bcba`, `B` first yields `b`, and then `bcb`, based on the seed `b`
 Starting from scratch, `B` would only get back to `b`, since no `c` follows after the
 new seed `bcb` of `S`, and the match would end at `bcb`.
 
+Conversely, the previous match can be a dead end. With
+
+    primary = call | attr | name
+    call    = primary '()'
+    attr    = primary '.' name
+
+and the text `a().b`, `call` first yields `a()`, based on the seed `a` of `primary`. In
+the next iteration the seed of `primary` is `a()`, and a `'.'` follows. `call` does not
+match any more. If it kept returning its previous match `a()`, `primary` would never try
+`attr`. This is why `call` starts afresh if the previous match does not grow. It then
+fails, and `attr` gets its turn.
+
 It does not matter in which order the seeds are used. With
 `P = L '(n)' | P '(n)' | 'x'`, `P` consults `L` first and itself afterwards. The set
 then contains both `id`s. `P` removes its own, that of `L` remains, and `P` is not
@@ -346,11 +401,11 @@ The behavior is pinned down by
 
 | Aspect               | Squirrel parser (Fig. 1 of the paper)                 | DHParser                                                        |
 |----------------------|-------------------------------------------------------|-----------------------------------------------------------------|
-| Where cycles are detected | in the memo entry of every rule                  | only in `Forward` parsers                                       |
+| Where cycles are detected | in the memo entry of every rule                  | in `Forward` parsers; the compiler makes every left-recursive rule one |
 | Cycle marker         | flags in the memo entry (`inRecPath`, `inLeftRecCycle`) | `seed` and `iteration`                                        |
 | What is memoized     | rules only                                            | the results of nearly all parsers, including anonymous ones     |
 | Outdated results     | are stored with a version number, one counter per position; an outdated entry is recomputed | are not stored in the first place (`suspend_memoization__`) |
-| Regrowth of inner cycles | starts from the previous match                    | the same (`previous`), except during a retry or after capturing variables |
+| Regrowth of inner cycles | starts from the previous match                    | the same (`previous`), but starts afresh if there is no progress; not during a retry or after capturing variables |
 | Shorter matches      | are not considered                                    | one is tried if parsing fails (section 6)                       |
 | Error recovery       | integral part of the algorithm                        | independent mechanism, not covered here                         |
 
@@ -412,7 +467,11 @@ the text. This is the number of times the body of a `Forward` parser was evaluat
 | `L = P '.x' \| 'x'`, `P = P '(n)' \| L`          | 21 | 37  | 69   | 133   |
 | `S = &E 'x' S \| 'x'`, `E = E 'x' \| 'x'`        | 252 | 902 | 3402 | 13202 |
 
-The last grammar shows that this is not guaranteed. `E` grows to the end of the
+If a cycle contains several rules, each of them grows. The effort is higher by a
+constant factor, about 1.5 growth steps per character for `primary`, `call` and `attr`
+above, but it remains linear.
+
+The last grammar in the table shows that this is not guaranteed. `E` grows to the end of the
 text at every single position, which results in quadratic effort. A transcription
 of the pseudocode in Fig. 1 of the paper showed the same quadratic growth for this
 grammar.
@@ -421,24 +480,20 @@ grammar.
 
 The adapted squirrel tests pass. A comparison with a transcription of the paper's
 pseudocode on randomly generated, mostly pathological grammars showed agreement
-in nearly all cases. In the samples examined, all of the few deviations could be
-traced back to the first of the following points or to backtracking (section 6).
-The limitations were reproduced with the code as of December 2026.
+in nearly all cases: In two samples with 729 usable grammars altogether, the results
+differed for 6 grammars. In all of these cases DHParser matched more text than the original
+algorithm, either because it starts afresh if a previous match does not grow (section 5),
+or because of backtracking (section 6). The limitations were reproduced with the code as
+of December 2026.
 
-- **A cycle that is entered at a rule which is not a `Forward` parser can be matched
-  wrongly.** This also concerns ordinary grammars. An example is the text `f()` with
-
-      statement = call
-      primary   = call | name
-      call      = primary '()'
-      name      = /[a-z]+/
-
-  The compiler keeps the number of `Forward` parsers to a minimum, so only `primary`
-  becomes one. When `call` is parsed, `primary` grows first, and it grows on its own
-  until it has consumed all of `f()`. Nothing is left for the `'()'` of `call`, and
-  the text is not matched. If `call` were a `Forward` parser, too, it would grow
-  itself. With `statement = primary` the text is matched. The original algorithm is
-  not affected, because it detects cycles in every rule.
+- **The order of alternatives matters if a cycle is entered in the middle.** With
+  `statement = call` and `primary = call | attr | name`, the text `a().b()` is not
+  matched. While `call` grows, its seed `a()` always satisfies the first alternative of
+  `primary`, so that `attr` is never tried. With `primary = attr | call | name` the text is
+  matched, and so it is with `statement = primary`. This is the usual precedence of
+  the first matching alternative in PEGs, and the original algorithm behaves in the same way.
+- **Parsers must be regenerated.** Parsers that were generated by earlier versions
+  contain fewer `Forward` parsers and can still fail on examples like `f()` in section 3.
 - **Backtracking is limited to a single step.** This is intended, see
   [section 6](#6-backtracking-to-shorter-matches).
 - **Backtracking requires that the retried parser is a `Forward` parser and the
