@@ -179,7 +179,7 @@ Features
 
     - Any EBNF-grammar supported, including left-recursive grammars 
       (supported via "seed and grow"-algorithm - experimental support 
-      for Luke Hutchinson's squirrel parser LR-algorithm.)
+      for Luke Hutchison's squirrel parser LR-algorithm.)
 
     - Unlimited look ahead and look behind.
 
@@ -319,11 +319,11 @@ DHParser includes the following third-party-software:
 
 * [squirrel tests](https://github.com/lukehutch/squirrelparser):
   These test under tests/squirrel_test have been copy and pasted 
-  from the Python version of Luke Hutchinson's squirrelparser.
+  from the Python version of Luke Hutchison's squirrelparser.
   The squirrel parser test suite contains many edge cases, in 
   particular with respect to left recursive grammars.
   (DHParser's left-recursion handling algorithm is highly 
-  indepted to Luke Hutchinson's work on this topic!)
+  indepted to Luke Hutchison's work on this topic!)
   License: [MIT License](https://github.com/lukehutch/squirrelparser/blob/master/LICENSE)
 
 * [typing_extensions](https://pypi.org/project/typing-extensions/): 
@@ -474,7 +474,7 @@ Combinators for Ambiguous Left-Recursive Grammars, in: P. Hudak and
 D.S. Warren (Eds.): PADL 2008, LNCS 4902, pp. 167–181, Springer-Verlag
 Berlin Heidelberg 2008.
 
-Luke A. D. Hutchinson: The Squirrel Parser: A Linear-Time PEG Packrat Parser Capable 
+Luke A. D. Hutchison: The Squirrel Parser: A Linear-Time PEG Packrat Parser Capable 
 of Left Recursion and Optimal Error Recovery, ArxiV, [arXiv:2601.05012](https://arxiv.org/abs/2601.05012) 
 
 Elizabeth Scott and Adrian Johnstone, GLL Parsing,

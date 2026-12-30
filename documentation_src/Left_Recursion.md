@@ -101,6 +101,7 @@ left-associative, as the grammar suggests:
 | `seed`      | list of `(result, iteration)` pairs; the first is always `(SEED, 0)`, which means "fail"     |
 | `iteration` | number of the current growth step, or -1 when the call at this location has finished         |
 | `visited`   | memoized final results (inherited from `Parser`)                                             |
+| `previous`  | the last match that could not be memoized because it depended on foreign seeds, with their `id`s |
 | `versions`  | the seeds left over from a finished growth process, i.e. shorter matches (see section 6)     |
 | `farthest`  | the farthest location for which this parser has recorded `versions` (a single number)        |
 
@@ -108,19 +109,20 @@ The `Grammar` object holds state shared by all parsers:
 
 | Field                   | Meaning                                                                                 |
 |-------------------------|-----------------------------------------------------------------------------------------|
-| `suspend_memoization__` | `False`: results may be memoized. Otherwise the `id` of the `Forward` parser whose seed was used, or `True` if a context-sensitive parser is responsible |
+| `suspend_memoization__` | a set with the `id`s of all `Forward` parsers whose seeds were used, plus the marker `CONTEXT_SENSITIVE` if variables were changed. Results may only be memoized if it is empty (`NO_SUSPENSION`) |
 | `use_memo__`            | `0`: disregard memoized results (see section 6). Any other value: normal operation      |
 | `ff_pos__`              | "farthest fail", the farthest location at which a parser has failed                     |
 
 A result is a pair `(node, next_location)`. A failed match is `(None, location)`.
 
-### Why it suffices to handle recursion in `Forward`
+### Why recursion is handled in `Forward`
 
 DHParser grammars are Python classes, in which a parser can only refer to
 parsers defined before it. If rules refer to each other in a circle, at least
 one of them must be declared in advance with `Forward()`. Hence **every cycle
-passes through at least one `Forward` parser**, and it is enough to detect
-recursion there. For Figure (b) of the paper, `A = B | 'x'`, `B = A 'y' | A 'x'`,
+passes through at least one `Forward` parser**. Detecting recursion there is enough
+to rule out infinite recursion. It is *not* always enough to find the right match,
+see [Known limitations](#known-limitations). For Figure (b) of the paper, `A = B | 'x'`, `B = A 'y' | A 'x'`,
 the generated parser contains only one, for `A`.
 
 ## 4. `Forward.__call__`: detecting and growing
@@ -136,30 +138,40 @@ def __call__(self, location):
 
     # (2) Recursion: this parser is already running at this location
     if seed_of_current_iteration_exists:
-        grammar.suspend_memoization__ = id(self)   # "my preliminary result was used"
+        grammar.suspend_memoization__ |= {id(self)}   # "my preliminary result was used"
         return latest_seed                         # the first seed means: fail
 
     # (3) First call at this location: plant the failing seed
     save = grammar.suspend_memoization__
-    grammar.suspend_memoization__ = False
+    grammar.suspend_memoization__ = NO_SUSPENSION
+    seeds_used = NO_SUSPENSION
     self.seed[location] = [(SEED, 0)]
     self.iteration[location] = 0
     result = (None, location)
+    if location in self.previous:              # continue from the previous match
+        result, seeds_used = self.previous[location]
+        self.seed[location].append((result, 0))
     next_result = self.parser(location)
 
     # (4) Grow as long as the match becomes longer
     while next_result[1] > result[1]:
         result = next_result
-        grammar.suspend_memoization__ = False
+        if own_seed_was_not_used_in_first_pass:
+            break
+        seeds_used |= grammar.suspend_memoization__
+        grammar.suspend_memoization__ = NO_SUSPENSION
         self.iteration[location] += 1
         self.seed[location].append((result, self.iteration[location]))
         next_result = self.parser(location)
 
     # (5) Memoize, unless the result depends on another parser's seed
-    if grammar.suspend_memoization__ in (id(self), True, False):
-        grammar.suspend_memoization__ = save
-    if not grammar.suspend_memoization__:
+    seeds_used |= grammar.suspend_memoization__
+    foreign_seeds = seeds_used - {id(self), CONTEXT_SENSITIVE}
+    if not foreign_seeds:
         self.visited[location] = result
+    elif result[0] is not None:
+        self.previous[location] = (result, foreign_seeds)
+    grammar.suspend_memoization__ = save | foreign_seeds
     self.iteration[location] = -1
     return result
 ```
@@ -171,17 +183,27 @@ Some details deserve attention:
   Leftover seeds are then ignored, and a later call starts afresh.
 - **Every recursive call in one iteration gets the same seed.** In
   `A = A 'x' | A 'y' | B`, both references to `A` see the same match.
-- **Non-recursive use.** Not every `Forward` parser is left-recursive. In that
-  case no seed is requested, and the second pass merely repeats the first result
-  and ends the loop. This costs little, since the sub-parsers have memoized
-  their results.
+- **Non-recursive use.** Not every `Forward` parser is left-recursive at every
+  location. If the parser's own `id` is not in `suspend_memoization__` after the first
+  pass, its seed was not used. The match cannot grow then, and the loop ends. (Only
+  if variables were captured, a second pass follows, because it clears away
+  variables left over after errors.)
 - **Empty matches.** If the body matches without consuming anything, the match
   does not "grow", yet it is not a failure. The full code accepts the empty match
   explicitly. An example is `loop = { '(' loop ')' }` with the text `()`, where the
   inner `loop` is empty (see `test_tread_mill.py`).
-- **Early exit.** Growing also stops once some parser has failed at the end of
-  the document (`ff_pos__ >= document_length__`). This saves a pass, but it is a
-  heuristic (see section 8).
+- **All growth steps count.** Each seed goes into the next match. The final result
+  therefore depends on every foreign seed that was used in *any* of the steps, and
+  not just in the last one. This is why they are collected in `seeds_used`.
+- **Continuing from the previous match.** If the result depends on foreign seeds, it
+  cannot be memoized, but it is kept in `previous`. When the parser is called again,
+  because the other parser's match has grown, it continues from there (see
+  "Interwoven recursion" below). There are two exceptions: The previous match is not
+  used during a retry (section 6), because then a shorter match is wanted, and it is
+  not kept if variables were captured.
+- **Recursion limit.** If Python's recursion limit has been hit, the result is
+  unusable. Growing then stops (`recursion_limit_hit__`), because further attempts
+  could take exponentially long.
 - **Captured variables.** The last pass is discarded. Changes that `Capture` or
   `Pop` parsers made during this pass are therefore rolled back.
 - **No regress.** If a longer result is already memoized for this location, the
@@ -199,29 +221,32 @@ part is:
 
 ```python
 save_suspend_memoization = grammar.suspend_memoization__
-grammar.suspend_memoization__ = False
+grammar.suspend_memoization__ = NO_SUSPENSION
 
 node, next_location = self._parse_proxy(location)      # the actual parsing
 
-if not grammar.suspend_memoization__:
+if grammar.suspend_memoization__:
+    grammar.suspend_memoization__ |= save_suspend_memoization
+else:
     visited[location] = (node, next_location)
     grammar.suspend_memoization__ = save_suspend_memoization
 ```
 
-The flag works like a stain:
+The set works like a stain:
 
-- Before parsing, each parser clears the flag, because nothing is known yet about
-  its own result.
-- When a `Forward` parser hands out a seed, it sets the flag.
-- On the way back up the call stack, each parser that finds the flag set does not
-  memoize its result, *and leaves the flag set* for its caller.
-- A parser that finds the flag cleared did not use a seed. Its result is final. It
-  is memoized, and the caller's previous flag is restored.
+- Before parsing, each parser starts with an empty set, because nothing is known yet
+  about its own result.
+- When a `Forward` parser hands out a seed, it adds its `id`.
+- On the way back up the call stack, each parser that finds the set non-empty does
+  not memoize its result. It *passes the set on* to its caller, together with what
+  the caller had collected before.
+- A parser that finds the set empty did not use a seed. Its result is final. It is
+  memoized, and the caller's previous set is restored.
 
 The stain ends at the `Forward` parser whose seed caused it. Once that parser has
-finished growing, its result is no longer preliminary. That is why the flag
-carries the `id` of the responsible parser and not just `True`: a `Forward` parser
-may only remove its *own* stain.
+finished growing, its result is no longer preliminary. That is why the set
+contains the `id`s of the responsible parsers instead of being a mere flag: a
+`Forward` parser may only remove its *own* stain.
 
 The effect is selective. In `E = E '+' T | T`, all results for `T` are
 memoized normally and reused in each pass. Only results that contain a
@@ -229,7 +254,7 @@ preliminary `E` are computed again.
 
 ### Interwoven recursion
 
-The `id` matters where cycles share a position. Consider Figure (f) of the paper:
+The `id`s matter where cycles share a position. Consider Figure (f) of the paper:
 
     L = P '.x' | 'x'
     P = P '(n)' | L
@@ -240,16 +265,31 @@ For the text `x(n).x`, starting with `L`, the following happens at position 0:
 |---------------|-------------|---------------------------------------|------------|
 | 0             | fail        | fail                                  | `x`        |
 | 1             | `x`         | `x`, then `x(n)`                      | `x(n).x`   |
-| 2             | `x(n).x`    | `x(n).x`                              | `x`: stop  |
+| 2             | `x(n).x`    | continues from `x(n)`: `x(n).x`       | `x`: stop  |
 
-In each case the final pass of `P` ends by consulting `L`, so the flag carries the
-`id` of `L`. `P` recognizes that the stain is not its own and does not memoize its
-result. In the next iteration of `L`, `P` therefore *grows again from scratch*, now
-based on the longer `L`. If `P` had been memoized as "fail" in iteration 0, `L`
+Each time `P` consults `L`, so the set contains the `id` of `L`. `P` recognizes
+that this stain is not its own and does not memoize its result. In the next iteration
+of `L`, `P` therefore *grows again*, now based on the longer `L`. If `P` had been memoized as "fail" in iteration 0, `L`
 would never have got beyond `x`. The older algorithms (`SimpleForwardRecursive`,
 `SimpleForwardIterative`) are documented as failing on interwoven recursion.
 
-The resulting tree is:
+When `P` grows again, it does not start from scratch but from its previous match. This
+is not just a matter of speed. With
+
+    S = B
+    B = S 'c' 'b' | B 'a' | 'b'
+
+and the text `bcba`, `B` first yields `b`, and then `bcb`, based on the seed `b` of
+`S`. In the next iteration of `S`, `B` starts with `bcb` and can append the `a`.
+Starting from scratch, `B` would only get back to `b`, since no `c` follows after the
+new seed `bcb` of `S`, and the match would end at `bcb`.
+
+It does not matter in which order the seeds are used. With
+`P = L '(n)' | P '(n)' | 'x'`, `P` consults `L` first and itself afterwards. The set
+then contains both `id`s. `P` removes its own, that of `L` remains, and `P` is not
+memoized.
+
+The resulting tree for the grammar above is:
 
     (L (P (P (L "x")) (:Text "(n)")) (:Text ".x"))
 
@@ -274,11 +314,9 @@ match. DHParser goes a step further and gives a shorter version a chance:
 2. If a `Forward` parser fails, and the same parser has recorded versions at a
    later location, it sets `use_memo__ = 0` and parses its body once more.
 3. While `use_memo__` is 0, `Parser.__call__` disregards memoized results, so the
-   body is really evaluated anew. A `Forward` parser with recorded versions
-   returns the next shorter one and moves it to the front of the list.
-4. When the list is used up, that is, when `SEED` comes up, `use_memo__` is set to
-   a value other than 0, which ends the version mode.
-5. Any `Forward` parser that starts a new growth process sets `use_memo__` to -1
+   body is really evaluated anew. A `Forward` parser with recorded versions returns
+   the longest of the shorter matches, no matter how often it is called.
+4. Any `Forward` parser that starts a new growth process sets `use_memo__` to -1
    and restores the old value at the end. The version mode is thus limited to the
    parsers that are retried.
 
@@ -286,6 +324,23 @@ In the example, the second attempt receives `n` for the inner `E`, and the outer
 `E` matches the whole text:
 
     (E (F "f") (E "n") (:Text "+n"))
+
+**Backtracking is deliberately limited to a single step.** There is exactly one
+retry, and it uses the next shorter match only. The rule
+`E = 'f' E '+n!' | E '+n' | 'n'` matches `fn+n+n+n!`, because the inner `E` has to
+give up one step. With `'+n+n!'` in place of `'+n!'` it would have to give up two,
+and the text is not matched. This is a design decision:
+
+- PEGs do not backtrack into successful matches at all. The single step is a
+  concession to hidden left recursion, not a general search.
+- The cost is bounded: the body is evaluated at most one additional time per call,
+  and the retry cannot lead to an endless loop.
+- The behavior is easy to predict. It does not depend on how often a parser is
+  called during the retry.
+
+The behavior is pinned down by
+`test_backtracking_to_shorter_match_is_limited_to_a_single_step` in
+`tests/test_parse.py`.
 
 ## 7. Differences from the original squirrel parser
 
@@ -295,7 +350,7 @@ In the example, the second attempt receives `n` for the inner `E`, and the outer
 | Cycle marker         | flags in the memo entry (`inRecPath`, `inLeftRecCycle`) | `seed` and `iteration`                                        |
 | What is memoized     | rules only                                            | the results of nearly all parsers, including anonymous ones     |
 | Outdated results     | are stored with a version number, one counter per position; an outdated entry is recomputed | are not stored in the first place (`suspend_memoization__`) |
-| Regrowth of inner cycles | starts from the previous match                    | starts from scratch                                             |
+| Regrowth of inner cycles | starts from the previous match                    | the same (`previous`), except during a retry or after capturing variables |
 | Shorter matches      | are not considered                                    | one is tried if parsing fails (section 6)                       |
 | Error recovery       | integral part of the algorithm                        | independent mechanism, not covered here                         |
 
@@ -333,11 +388,10 @@ is ruled out by the negative lookahead. `A` falls back to the alternative `'x'`,
 which is shorter, and the result is `xx`.
 
 **Memoized results are final.** A result can only be preliminary if a seed went
-into it. Handing out a seed sets the flag, and the flag remains set on the whole
-way back to the parser that owns the seed. All results in between are not
+into it. Handing out a seed adds the owner's `id` to the set, and it remains there on the
+whole way back to the owner. All results in between are not
 memoized. Conversely, whatever is memoized did not depend on a seed, or only on
-one whose growth is complete. This argument presupposes that the flag records
-*every* seed involved. This is not always the case, as described below.
+one whose growth is complete.
 
 **Associativity follows from the grammar.** `E = E '+' N | N` yields a
 left-associative tree, because the seed always becomes the leftmost child.
@@ -354,9 +408,9 @@ the text. This is the number of times the body of a `Forward` parser was evaluat
 | Grammar                                          | 20 | 40  | 80   | 160 characters (approx.) |
 |--------------------------------------------------|----|-----|------|--------------------------|
 | `A = A 'x' \| 'x'`                               | 21 | 41  | 81   | 161   |
-| `E = E '+' T \| T`, `T = T '*' F \| F`, ...      | 20 | 40  | 80   | 160   |
+| `E = E '+' T \| T`, `T = T '*' F \| F`, ...      | 21 | 41  | 81   | 161   |
 | `L = P '.x' \| 'x'`, `P = P '(n)' \| L`          | 21 | 37  | 69   | 133   |
-| `S = &E 'x' S \| 'x'`, `E = E 'x' \| 'x'`        | 250| 900 | 3400 | 12953 |
+| `S = &E 'x' S \| 'x'`, `E = E 'x' \| 'x'`        | 252 | 902 | 3402 | 13202 |
 
 The last grammar shows that this is not guaranteed. `E` grows to the end of the
 text at every single position, which results in quadratic effort. A transcription
@@ -367,51 +421,30 @@ grammar.
 
 The adapted squirrel tests pass. A comparison with a transcription of the paper's
 pseudocode on randomly generated, mostly pathological grammars showed agreement
-in the great majority of cases, but also some deviations. The following
-limitations were reproduced with the code as of December 2026.
+in nearly all cases. In the samples examined, all of the few deviations could be
+traced back to the first of the following points or to backtracking (section 6).
+The limitations were reproduced with the code as of December 2026.
 
-1. **Only one foreign seed is remembered.** `suspend_memoization__` has room for a
-   single `id`. If a parser uses the seeds of two `Forward` parsers, the second
-   overwrites the first. The flag also only reflects the last growth step. With
+- **A cycle that is entered at a rule which is not a `Forward` parser can be matched
+  wrongly.** This also concerns ordinary grammars. An example is the text `f()` with
 
-       L = P '.x' | 'x'
-       P = L '(n)' | P '(n)' | 'x'
+      statement = call
+      primary   = call | name
+      call      = primary '()'
+      name      = /[a-z]+/
 
-   and the text `x.x(n).x`, `P` first consults `L` and then itself. The flag then
-   carries the `id` of `P`, so `P` memoizes `x`, although this result depends on
-   `L`. `L` stops at `x.x`, whereas the original algorithm matches the whole text.
-   Here it helps to change the order: `P = P '(n)' | L`. Remembering a *set* of
-   ids cured this example in an experiment.
-
-2. **The early exit at the end of the document can be premature.** With
-   `S = S 'x' | 'xxx' 'y' | 'x'` and the text `xxx`, the attempt to match `'y'`
-   fails at the end of the document. Growth stops after the first `x`. If another
-   character follows, `xxx` is matched as expected. For the same reason a
-   `Forward` parser that is called at the end of the document can fail although it
-   could match the empty string: `S = 'x' ('y' | B)`, `B = { '(' B ')' }` does not
-   match `x`.
-
-3. **Only one shorter version is tried.** Once `use_memo__` is 0, a further
-   failure no longer leads to another attempt. `E = 'f' E '+n!' | E '+n' | 'n'`
-   matches `fn+n+n+n!`, because the inner `E` has to give up one step. With
-   `'+n+n!'` in place of `'+n!'` it would have to give up two, and the text is not
-   matched.
-
-4. **Backtracking requires that the retried parser is a `Forward` parser and the
-   same one that recorded the versions.** `S = E '+n'`, `E = E '+n' | 'n'` does
-   not match `n+n`, because `S` is not a `Forward` parser. This is the regular PEG
-   behavior and also that of the original algorithm.
-
-5. **The retry loop can run forever.** The end of the version mode is marked by
-   `use_memo__ = location or -1`. At location 0 this is -1, the value for normal
-   operation. If another `Forward` parser sets this marker, the retry condition is
-   fulfilled over and over again. An example is the text `bbcb` with
-
-       S = S 'b' | 'b' 'c' | B A
-       A = S 'b' | 'a' 'c' | 'b' 'b'
-       B = 'c' 'b' 'b' | A S | 'b' S
-
-   If the same rules are applied from location 1 on, the parser terminates.
+  The compiler keeps the number of `Forward` parsers to a minimum, so only `primary`
+  becomes one. When `call` is parsed, `primary` grows first, and it grows on its own
+  until it has consumed all of `f()`. Nothing is left for the `'()'` of `call`, and
+  the text is not matched. If `call` were a `Forward` parser, too, it would grow
+  itself. With `statement = primary` the text is matched. The original algorithm is
+  not affected, because it detects cycles in every rule.
+- **Backtracking is limited to a single step.** This is intended, see
+  [section 6](#6-backtracking-to-shorter-matches).
+- **Backtracking requires that the retried parser is a `Forward` parser and the
+  same one that recorded the versions.** `S = E '+n'`, `E = E '+n' | 'n'` does
+  not match `n+n`, because `S` is not a `Forward` parser. This is the regular PEG
+  behavior and also that of the original algorithm.
 
 ## 9. Configuration, tests and debugging
 

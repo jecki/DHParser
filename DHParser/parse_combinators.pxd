@@ -131,6 +131,7 @@ cdef class ForwardBase(UnaryParser):
 cdef class Forward(ForwardBase):
     cdef public object seed
     cdef public object versions
+    cdef public object previous
     cdef public object iteration
     cdef public int farthest
 

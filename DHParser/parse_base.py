@@ -75,6 +75,15 @@ __all__ = ('ApplyFunc',
 ########################################################################
 
 
+# Values for Grammar.suspend_memoization__, which is a set that contains the ids
+# of all Forward-parsers on the preliminary results (seeds) of which the current
+# result depends, plus the marker CONTEXT_SENSITIVE if variables were changed.
+# Results may only be memoized if this set is empty.
+
+NO_SUSPENSION: FrozenSet[int] = frozenset()
+CONTEXT_SENSITIVE: int = 0  # never clashes with id(parser)
+
+
 class BlackHoleDict(dict):
     """A dictionary that always stays empty. Use case:
     Disabling memoization (for whatever reason)."""
@@ -348,6 +357,7 @@ class Parser:
 
     def _handle_recursion_error(self, location: int) -> ParsingResult:
         grammar = self._grammar
+        grammar.recursion_limit_hit__ = True
         text = grammar.document__[location:]
         node = Node(ZOMBIE_TAG, str(text[:min(10, max(1, text.find("\n")))]) + " ...")
         node._pos = location
@@ -362,7 +372,7 @@ class Parser:
         next_location = len(grammar.document__)
         return node, next_location
 
-    @cython.locals(next_location=cython.int, gap=cython.int, i=cython.int, save_suspend_memoization=cython.bint)
+    @cython.locals(next_location=cython.int, gap=cython.int, i=cython.int)
     def __call__(self: Parser, location: cython.int) -> ParsingResult:
         """Applies the parser to the given text. This is a wrapper method that adds
         the business intelligence that is common to all parsers. The actual parsing is
@@ -386,7 +396,7 @@ class Parser:
                 return visited[location]
 
             save_suspend_memoization = grammar.suspend_memoization__
-            grammar.suspend_memoization__ = False
+            grammar.suspend_memoization__ = NO_SUSPENSION
 
             # now, the actual parser call!
             try:
@@ -402,7 +412,12 @@ class Parser:
             elif node is not EMPTY_NODE:
                 node._pos = location
 
-            if not grammar.suspend_memoization__:
+            if grammar.suspend_memoization__:
+                # the calling parser depends on the seeds used by this parser as well
+                # as on those used by the parsers that it has called earlier
+                if save_suspend_memoization:
+                    grammar.suspend_memoization__ |= save_suspend_memoization
+            else:
                 visited[location] = (node, next_location)
                 grammar.suspend_memoization__ = save_suspend_memoization
 

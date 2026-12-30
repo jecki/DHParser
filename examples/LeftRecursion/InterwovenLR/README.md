@@ -1,6 +1,6 @@
 # InterwovenLR
 
-From the test suite of Luke Hutchinsons Squirrel Parser: https://github.com/lukehutch/squirrelparser
+From the test suite of Luke Hutchisons Squirrel Parser: https://github.com/lukehutch/squirrelparser
 
 ## License
 

@@ -41,7 +41,7 @@ from DHParser.error import Error, PARSER_LOOKAHEAD_FAILURE_ONLY, \
     PARSER_STOPPED_BEFORE_END_WARNING, has_errors, is_error
 from DHParser.log import CallItem, HistoryRecord
 from DHParser.parse_base import Parser, get_parser_placeholder, is_parser_placeholder, \
-    has_non_autocaptured_symbols, LeafParser, ParserTrail
+    has_non_autocaptured_symbols, LeafParser, ParserTrail, NO_SUSPENSION, CONTEXT_SENSITIVE
 from DHParser.parse_error import ParserError, ResumeList, PatternMatchType
 from DHParser.preprocess import SourceMapFunc
 from DHParser.stringview import StringView, EMPTY_STRING_VIEW
@@ -423,11 +423,17 @@ class Grammar:
     :ivar ff_parser\__: The parser that failed at the "farthest fail"-location
                 "ff_pos\__"
 
-    :ivar suspend_memoization\__: A flag that if set suspends memoization of
-                results from returning parsers. This flag is needed by the
+    :ivar suspend_memoization\__: A set that, unless it is empty, suspends
+                memoization of results from returning parsers. It contains the ids
+                of all Forward-parsers on the preliminary results (seeds) of which
+                the current result depends, and the marker CONTEXT_SENSITIVE, if
+                variables have been changed. This set is needed by the
                 left-recursion handling algorithm (see :py:meth:`Parser.__call__`
                 and :py:meth:`Forward.__call__`) as well as the context-sensitive
                 parsers (see function :py:meth:`Grammar.push_rollback__`).
+
+    :ivar recursion_limit_hit\__: True, if Python's recursion limit has been hit
+                while parsing. In this case left-recursive matches do not grow, any more.
 
     :ivar associated_symbol_cache\__: A cache for the :py:meth:`associated_symbol__` -method.
 
@@ -851,7 +857,8 @@ class Grammar:
         self.variables__: DefaultDict[str, List[str]] = defaultdict(lambda: [])
         self.rollback__: List[Tuple[int, Callable]] = []
         self.last_rb__loc__: int = -2
-        self.suspend_memoization__: Union[bool, int] = False
+        self.suspend_memoization__: FrozenSet[int] = NO_SUSPENSION
+        self.recursion_limit_hit__: bool = False
         self.use_memo__: int = -1  # True
         # support for call stack tracing
         self.call_stack__: List[CallItem] = []  # name, location
@@ -1269,7 +1276,7 @@ class Grammar:
         self.rollback__.append((location, func))
         self.last_rb__loc__ = location
         # memoization must be suspended to allow recapturing of variables
-        self.suspend_memoization__ = True
+        self.suspend_memoization__ |= {CONTEXT_SENSITIVE}
         # memoization will be turned back on again in Parser.__call__ after
         # the parser that called push_rollback__() has returned.
         # print("PUSH", self.document__[location:location+10].replace('\n', '\\n'), dict(self.variables__))

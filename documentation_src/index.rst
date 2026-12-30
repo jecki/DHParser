@@ -26,7 +26,7 @@ DHParser offers:
   avoid code repetition between grammars.
 * Parsing Expression Grammar (PEG) parser with memoization
   and strong left recursion support (experimental full left-recursion
-  support with a variant of Luke Hutchinson's squirrel parser algorthm)
+  support with a variant of Luke Hutchison's squirrel parser algorthm)
 * unit testing framework for grammars
 * post mortem debugger for generated parsers
 * support for fail tolerant parsing

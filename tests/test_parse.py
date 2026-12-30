@@ -20,8 +20,10 @@ limitations under the License.
 """
 
 import copy
+import inspect
 import os
 import sys
+import threading
 from functools import partial
 from typing import List, Tuple
 
@@ -35,7 +37,8 @@ from DHParser.error import is_error, MANDATORY_CONTINUATION, \
     MALFORMED_ERROR_STRING, MANDATORY_CONTINUATION_AT_EOF, RESUME_NOTICE, \
     PARSER_STOPPED_BEFORE_END, PARSER_NEVER_TOUCHES_DOCUMENT, \
     CAPTURE_DROPPED_CONTENT_WARNING, PARSER_STOPPED_BEFORE_END_WARNING, \
-    MANDATORY_CONTINUATION_AT_EOF_NON_ROOT, INFINITE_LOOP_WARNING
+    MANDATORY_CONTINUATION_AT_EOF_NON_ROOT, INFINITE_LOOP_WARNING, \
+    RECURSION_DEPTH_LIMIT_HIT
 from DHParser.parse_combinators import Forward, TKN, ZeroOrMore, RE, \
     RegExp, Lookbehind, NegativeLookahead, OneOrMore, Series, Alternative, \
     Interleave, CombinedParser, Text, Capture, Drop, Whitespace, \
@@ -47,7 +50,7 @@ from DHParser.compile import compile_source
 from DHParser.ebnf import get_ebnf_grammar, get_ebnf_transformer, get_ebnf_compiler, \
     parse_ebnf, DHPARSER_IMPORTS, compile_ebnf
 from DHParser.dsl import grammar_provider, create_parser
-from DHParser.nodetree import Node, parse_sxpr, EMPTY_NODE
+from DHParser.nodetree import Node, parse_sxpr, EMPTY_NODE, flatten_sxpr
 from DHParser.stringview import StringView
 from DHParser.trace import set_tracer, trace_history, resume_notices_on
 
@@ -328,7 +331,7 @@ class TestInfiLoopsAndRecursion:
             log_parsing_history(arithmetic, "test_LeftRecursion_indirect3")
 
     def test_indirect_left_recursion4_expansion_sematnics(self):
-        """See Hutchinson Squirrel Parser / Expansion Semantics"""
+        """See Hutchison Squirrel Parser / Expansion Semantics"""
         ebnf = r"""
         A = (B !'y') | 'x'
         B = A 'x' 
@@ -339,7 +342,7 @@ class TestInfiLoopsAndRecursion:
         assert str(syntax_tree) == 'xx'
 
     def test_indirect_left_recursion5_disjoint_expansion_regions(self):
-        """See Hutchinson Squirrel Parser / Cost of left recursion expansion
+        """See Hutchison Squirrel Parser / Cost of left recursion expansion
         𝑆 ←(&𝐸 ’x’𝑆)/’x’; 𝐸 ←𝐸 ’x’ /’x’"""
         ebnf = r"""
         S = (&E 'x' S) | 'x'
@@ -349,6 +352,113 @@ class TestInfiLoopsAndRecursion:
         syntax_tree = parser('xxxxx', complete_match=False)
         assert not syntax_tree.errors
         assert str(syntax_tree) == 'xxxxx'
+
+    def test_left_recursion_depends_on_several_seeds(self):
+        """A result that depends on the seeds of several Forward-parsers must not be
+        memoized before all of them have finished growing, no matter in which order
+        the seeds have been used."""
+        for p_rule in ("L '(n)' | P '(n)' | 'x'", "P '(n)' | L '(n)' | 'x'", "P '(n)' | L"):
+            parser = create_parser(f"""
+                L = P '.x' | 'x'
+                P = {p_rule}
+                """)
+            for doc in ('x', 'x.x', 'x(n).x', 'x.x(n).x'):
+                result = parser(doc)
+                assert not result.errors, f"{p_rule}  {doc}  {result.errors}"
+                assert result.content == doc
+
+    def test_nested_growth_continues_from_previous_match(self):
+        """If a left-recursive match grows inside another growing match, it must not
+        start from scratch in each iteration of the outer match."""
+        parser = create_parser("""
+            S = B
+            B = S 'c' 'b' | B 'a' | 'b'
+            """)
+        for doc in ('b', 'ba', 'bcb', 'bcba', 'bcbaa', 'bacb', 'bcbcba', 'bcbacba'):
+            result = parser(doc)
+            assert not result.errors, f"{doc}  {result.errors}"
+            assert result.content == doc
+        assert flatten_sxpr(parser('bcba').as_sxpr()) == \
+            '(S (B (B (S (B "b")) (:Text "c") (:Text "b")) (:Text "a")))'
+
+        parser = create_parser("""
+            S = B | 'c'
+            A = S 'c' | A 'a'
+            B = A | S
+            """)
+        result = parser('cca')
+        assert not result.errors, str(result.errors)
+
+    def test_left_recursion_not_stopped_by_failure_at_eof(self):
+        """A parser that fails at the very end of the document while trying a different
+        alternative must not keep the left-recursive match from growing."""
+        parser = create_parser("S = S 'x' | 'xxx' 'y' | 'x'")
+        result = parser('xxx')
+        assert not result.errors, str(result.errors)
+        assert result.as_sxpr() == '(S (S (S "x") (:Text "x")) (:Text "x"))'
+
+    def test_backtracking_to_shorter_match_is_limited_to_a_single_step(self):
+        """If the longest left-recursive match is too long, only the next shorter match is
+        tried. This is a design decision, see "Backtracking to shorter matches" in
+        documentation_src/Left_Recursion.md. If this test fails, because more than one
+        step back is possible, the documentation must be changed, too."""
+        def matches(outer_rule: str, doc: str) -> bool:
+            parser = create_parser(f"E = {outer_rule} | E '+n' | 'n'")
+            result = parser(doc)
+            return not result.errors and result.content == doc
+
+        doc = 'fn+n+n+n!'
+        # inner E matches "n+n+n+n"
+        assert matches("'f' E '!'", doc)            # no step back needed
+        assert matches("'f' E '+n!'", doc)          # one step back
+        assert not matches("'f' E '+n+n!'", doc)    # two steps back
+        assert not matches("'f' E '+n+n+n!'", doc)  # three steps back
+
+        # The number of times that the inner E is called must not make any difference
+        assert matches("'f' E '?' | 'f' E '+n!'", doc)
+        assert not matches("'f' E '?' | 'f' E '+n+n!'", doc)
+        assert not matches("'f' E '?' | 'f' E ';' | 'f' E '+n+n+n!'", doc)
+
+    def test_backtracking_to_shorter_match_terminates(self):
+        parser = create_parser("""
+            S = S 'a' 'a' | A | 'c'
+            A = B | A 'a' S
+            B = S 'b' | A 'a' S | S A
+            """)
+        results = []
+        # run in a thread so that an infinite loop makes the test fail instead of blocking it
+        thread = threading.Thread(target=lambda: results.append(parser('ccbb')), daemon=True)
+        thread.start()
+        thread.join(timeout=10)
+        assert results, "Parser did not terminate!"
+        assert not results[0].errors, str(results[0].errors)
+
+    def test_left_recursion_and_recursion_limit(self):
+        """Hitting Python's recursion limit must be reported as an error, rather than
+        leading to an exponential number of attempts to grow a match."""
+        parser = create_parser("""
+            S = (&E 'x' S) | 'x'
+            E = E 'x' | 'x'
+            """)
+        save_limit = sys.getrecursionlimit()
+        depth = len(inspect.stack(0))
+        try:
+            # whether growing gets out of hand depends on where exactly the limit is hit
+            for limit in range(depth + 200, depth + 212):
+                sys.setrecursionlimit(limit)
+                result = parser('x' * 120)
+                assert any(e.code == RECURSION_DEPTH_LIMIT_HIT for e in result.errors)
+        finally:
+            sys.setrecursionlimit(save_limit)
+
+    def test_empty_match_of_forward_parser_at_eof(self):
+        parser = create_parser("""
+            S = 'x' ('y' | B)
+            B = { '(' B ')' }
+            """)
+        for doc in ('x', 'xy', 'x()', 'x(())()'):
+            result = parser(doc)
+            assert not result.errors, f"{doc}  {result.errors}"
 
     def test_left_recursion_side_effects(self):
         syntax = r"""@literalws = right
