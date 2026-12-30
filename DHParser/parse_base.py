@@ -52,6 +52,8 @@ __all__ = ('ApplyFunc',
            'FlagFunc',
            'ParseFunc',
            'BoundParseFunc',
+           'CONTEXT_SENSITIVE',
+           'NO_SUSPENSION',
            'ParsingResult',
            'MemoizationDict',
            'copy_parser_base_attrs',
@@ -73,6 +75,15 @@ __all__ = ('ApplyFunc',
 # Parser base class
 #
 ########################################################################
+
+
+# Values for Grammar.suspend_memoization__, which is a set that contains the ids
+# of all Forward-parsers on the preliminary results (seeds) of which the current
+# result depends, plus the marker CONTEXT_SENSITIVE if variables were changed.
+# Results may only be memoized if this set is empty.
+
+NO_SUSPENSION: FrozenSet[int] = frozenset()
+CONTEXT_SENSITIVE: int = 0  # never clashes with id(parser)
 
 
 class BlackHoleDict(dict):
@@ -362,7 +373,7 @@ class Parser:
         next_location = len(grammar.document__)
         return node, next_location
 
-    @cython.locals(next_location=cython.int, gap=cython.int, i=cython.int, save_suspend_memoization=cython.bint)
+    @cython.locals(next_location=cython.int, gap=cython.int, i=cython.int)
     def __call__(self: Parser, location: cython.int) -> ParsingResult:
         """Applies the parser to the given text. This is a wrapper method that adds
         the business intelligence that is common to all parsers. The actual parsing is
@@ -386,7 +397,7 @@ class Parser:
                 return visited[location]
 
             save_suspend_memoization = grammar.suspend_memoization__
-            grammar.suspend_memoization__ = False
+            grammar.suspend_memoization__ = NO_SUSPENSION
 
             # now, the actual parser call!
             try:
@@ -402,7 +413,12 @@ class Parser:
             elif node is not EMPTY_NODE:
                 node._pos = location
 
-            if not grammar.suspend_memoization__:
+            if grammar.suspend_memoization__:
+                # the calling parser depends on the seeds used by this parser as well
+                # as on those used by the parsers that it has called earlier
+                if save_suspend_memoization:
+                    grammar.suspend_memoization__ |= save_suspend_memoization
+            else:
                 visited[location] = (node, next_location)
                 grammar.suspend_memoization__ = save_suspend_memoization
 
@@ -413,7 +429,10 @@ class Parser:
     def __add__(self, other: Parser) -> 'Series':
         """The + operator generates a series-parser that applies two
         parsers in sequence."""
-        from DHParser.parse_combinators import Series
+        try:
+            from parse_combinators import Series
+        except ImportError:
+            from DHParser.parse_combinators import Series
         if isinstance(other, Series):
             return cast('Series', other).__radd__(self)
         return Series(self, other)
@@ -422,7 +441,10 @@ class Parser:
         """The | operator generates an alternative parser that applies
         the first parser and, if that does not match, the second parser.
         """
-        from DHParser.parse_combinators import Alternative
+        try:
+            from parse_combinators import Alternative
+        except ImportError:
+            from DHParser.parse_combinators import Alternative
         if isinstance(other, Alternative):
             return cast('Alternative', other).__ror__(self)
         return Alternative(self, other)
@@ -432,7 +454,10 @@ class Parser:
         the first parser and the second parser in any possible order
         until both match.
         """
-        from DHParser.parse_combinators import Interleave
+        try:
+            from parse_combinators import Interleave
+        except ImportError:
+            from DHParser.parse_combinators import Interleave
         if isinstance(other, Interleave):
             return other.__rmul__(self)
         return Interleave(self, other)

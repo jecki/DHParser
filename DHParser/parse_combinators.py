@@ -48,7 +48,7 @@ from DHParser.error import Error, ErrorCode, MANDATORY_CONTINUATION, \
     INFINITE_LOOP_WARNING, REDUNDANT_PARSER_WARNING
 from DHParser.parse_base import Parser, LeafParser, copy_parser_base_attrs, ParsingResult, \
     NoMemoizationParser, Drop, get_parser_placeholder, is_parser_placeholder, \
-    is_grammar_placeholder, ParseFunc, BoundParseFunc
+    is_grammar_placeholder, ParseFunc, BoundParseFunc, NO_SUSPENSION, CONTEXT_SENSITIVE
 from DHParser.parse_error import ParserError, reentry_point
 from DHParser.parse_grammar import Grammar, AnalysisError, dsl_error, is_disposable, \
     UninitializedError
@@ -2913,8 +2913,10 @@ class Forward(ForwardBase):
         This is needed for checking if an overspill has occured.
 
     The Forward parser class contains an algorithm to handle left-recursive
-    grammars. See it's __call__()-method. The algorithm handles direct and indirect
-    left-recursion, but not interwoven left-recursion!
+    grammars. See it's __call__()-method. The algorithm is an adaptation of 
+    Luke Hutchison's `Squirrelparser <https://github.com/lukehutch/squirrelparser>`_
+    and handles pretty much any kind of left-recursion, e.g. direct, indirect, 
+    intervoven, monotinic. See Hutchison's paper and test-suite for details.
     """
 
     def __init__(self):
@@ -2976,12 +2978,13 @@ class Forward(ForwardBase):
 
         sapling, iter = self.seed.get(location, [(None, -1)])[-1]
         if sapling and iter == self.iteration[location]:  # TODO: Could the requirement iter == self.iteration[location] lead to infinite recursion?
-            grammar.suspend_memoization__ = id(self)
+            grammar.suspend_memoization__ |= {id(self)}
             if history_tracking:  self.tracer_memo(self, location, sapling)
             return (None, location) if sapling is SEED else sapling
 
         save_suspend_memoization = grammar.suspend_memoization__
-        grammar.suspend_memoization__ = False
+        grammar.suspend_memoization__ = NO_SUSPENSION
+        seeds_used = NO_SUSPENSION  # seeds that were used in any of the iterations
         save_ff_pos = grammar.ff_pos__
         grammar.ff_pos__ = min(location, save_ff_pos)
         save_use_memo = grammar.use_memo__
@@ -3004,7 +3007,8 @@ class Forward(ForwardBase):
                     result = next_result
                     if grammar.ff_pos__ >= grammar.document_length__:
                         break
-                    grammar.suspend_memoization__ = False
+                    seeds_used != grammar.suspend_memoization__
+                    grammar.suspend_memoization__ = NO_SUSPENSION
                     rb_stack_size = len(grammar.rollback__)
                     iteration += 1
                     self.iteration[location] = iteration
@@ -3049,15 +3053,18 @@ class Forward(ForwardBase):
                 del self.seed[location]
             break
 
-        # both checks in the following are necessary:
-        # 1. id(self)-check in order not to interfere with interwoven recursive parser calls
-        # 2. isinstance check for referenced parsers that are not in fact recursive
-        if grammar.suspend_memoization__ == id(self) or isinstance(grammar.suspend_memoization__, bool):
-            grammar.suspend_memoization__ = save_suspend_memoization  #  = is_context_sensitive(self.parser)
+        # The result depends on all seeds that were used in any iteration. This parser's own
+        # seeds are not preliminary, any more. But the seeds of other (interwoven) recursive
+        # parsers still are, in which case the result must not be memoized.
+        seeds_used |= grammar.suspend_memoization__
+        foreign_seeds = seeds_used - {id(self), CONTEXT_SENSITIVE}
         if location in visited and result[1] < visited[location][1]:
             result = visited[location]
-        elif not grammar.suspend_memoization__:
+        elif not foreign_seeds:
+            # save_suspend_memoization need not be considered, here: Seeds that the
+            # calling parser has used before do not affect this result.
             visited[location] = result
+        grammar.suspend_memoization__ = save_suspend_memoization | foreign_seeds
         grammar.ff_pos__ = max(grammar.ff_pos__, save_ff_pos)
         grammar.use_memo__ = save_use_memo
         self.iteration[location] = -1
@@ -3118,9 +3125,9 @@ class SimpleForwardRecursive(ForwardBase):
         from :py:meth:`Parser.__call__`.
 
         The algorithm for avoiding infinite loops in left-recursive grammars roughly follows:
-        https://medium.com/@gvanrossum_83706/left-recursive-peg-grammars-65dab3c580e1
+        `<https://medium.com/@gvanrossum_83706/left-recursive-peg-grammars-65dab3c580e1>`_
         See also:
-        https://tinlizzie.org/VPRIPapers/tr2007002_packrat.pdf
+        `<https://tinlizzie.org/VPRIPapers/tr2007002_packrat.pdf>`_ 
         """
         grammar = self._grammar
 
@@ -3138,7 +3145,7 @@ class SimpleForwardRecursive(ForwardBase):
         if location in self.recursion_counter:
             depth = self.recursion_counter[location]
             if depth == 0:
-                grammar.suspend_memoization__ = id(self)
+                grammar.suspend_memoization__ |= {id(self)}
                 result = None, location
             else:
                 self.recursion_counter[location] = depth - 1
@@ -3147,7 +3154,7 @@ class SimpleForwardRecursive(ForwardBase):
         else:
             self.recursion_counter[location] = 0  # fail on the first recursion
             save_suspend_memoization = grammar.suspend_memoization__
-            grammar.suspend_memoization__ = False
+            grammar.suspend_memoization__ = NO_SUSPENSION
             history_tracking = grammar.history_tracking__
             history_pointer = len(grammar.history__) if history_tracking else 0
 
@@ -3162,7 +3169,7 @@ class SimpleForwardRecursive(ForwardBase):
                 depth = 1
                 while True:
                     self.recursion_counter[location] = depth
-                    grammar.suspend_memoization__ = False
+                    grammar.suspend_memoization__ = NO_SUSPENSION
                     rb_stack_size = len(grammar.rollback__)
                     if history_tracking:
                         grammar.history__ = grammar.history__[:history_pointer]
@@ -3205,11 +3212,10 @@ class SimpleForwardRecursive(ForwardBase):
                     depth += 1
             # grammar.suspend_memoization__ = save_suspend_memoization \
             #     or location <= (grammar.last_rb__loc__ + int(text._len == result[1]._len))
-            # both checks in the following are necessary:
-            # 1. id(self)-check in order not to interfere with interwoven recursive parser calls
-            # 2. isinstance check for referenced parsers that are not in fact recursive
-            if grammar.suspend_memoization__ == id(self) or isinstance(grammar.suspend_memoization__, bool):
-                grammar.suspend_memoization__ = save_suspend_memoization  #  = is_context_sensitive(self.parser)
+            # This parser's own seeds are not preliminary, any more. But the seeds of other
+            # (interwoven) recursive parsers still are.
+            foreign_seeds = grammar.suspend_memoization__ - {id(self), CONTEXT_SENSITIVE}
+            grammar.suspend_memoization__ = save_suspend_memoization | foreign_seeds
         if not grammar.suspend_memoization__:
             visited[location] = result
         return result
@@ -3255,9 +3261,9 @@ class SimpleForwardIterative(ForwardBase):
         from :py:meth:`Parser.__call__`.
 
         The algorithm for avoiding infinite loops in left-recursive grammars roughly follows:
-        https://medium.com/@gvanrossum_83706/left-recursive-peg-grammars-65dab3c580e1
+        `<https://medium.com/@gvanrossum_83706/left-recursive-peg-grammars-65dab3c580e1>`_ 
         See also:
-        https://tinlizzie.org/VPRIPapers/tr2007002_packrat.pdf
+        `<https://tinlizzie.org/VPRIPapers/tr2007002_packrat.pdf>`_
         """
         grammar = self._grammar
 
@@ -3271,16 +3277,16 @@ class SimpleForwardIterative(ForwardBase):
         if location in visited:
             # Sorry, no history recording in case of memoized results!
             if self.recursion_counter[location]:
-                grammar.suspend_memoization__ = id(self)
+                grammar.suspend_memoization__ |= {id(self)}
             return visited[location]
 
         if location in self.recursion_counter:
-            grammar.suspend_memoization__ = id(self)
+            grammar.suspend_memoization__ |= {id(self)}
             return None, location
 
         self.recursion_counter[location] = True  # fail on the first recursion
         save_suspend_memoization = grammar.suspend_memoization__
-        grammar.suspend_memoization__ = False
+        grammar.suspend_memoization__ = NO_SUSPENSION
         history_tracking = grammar.history_tracking__
         history_pointer = len(grammar.history__) if history_tracking else 0
         rb_stack_size = len(grammar.rollback__)
@@ -3291,7 +3297,7 @@ class SimpleForwardIterative(ForwardBase):
 
         while next_result[1] > result[1]:
             result = next_result
-            grammar.suspend_memoization__ = False
+            grammar.suspend_memoization__ = NO_SUSPENSION
             rb_stack_size = len(grammar.rollback__)
             if history_tracking:
                 last_history_state.extend(grammar.history__[history_pointer:len(grammar.history__)])
@@ -3315,11 +3321,10 @@ class SimpleForwardIterative(ForwardBase):
             grammar.last_rb__loc__ = grammar.rollback__[-1][0] \
                 if grammar.rollback__ else -2
 
-        # both checks in the following are necessary:
-        # 1. id(self)-check in order not to interfere with interwoven recursive parser calls
-        # 2. isinstance check for referenced parsers that are not in fact recursive
-        if grammar.suspend_memoization__ == id(self) or isinstance(grammar.suspend_memoization__, bool):
-            grammar.suspend_memoization__ = save_suspend_memoization  #  = is_context_sensitive(self.parser)
+        # This parser's own seeds are not preliminary, any more. But the seeds of other
+        # (interwoven) recursive parsers still are.
+        foreign_seeds = grammar.suspend_memoization__ - {id(self), CONTEXT_SENSITIVE}
+        grammar.suspend_memoization__ = save_suspend_memoization | foreign_seeds
         # if location in visited and result[1] < visited[location][1]:
         #     result = visited[location]
         if not grammar.suspend_memoization__:
