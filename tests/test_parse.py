@@ -2456,8 +2456,9 @@ class TestDropPropagation:
             assert not parser.ex.drop_content
             assert parser.expr.drop_content
             assert parser.tr.drop_content
+            assert parser.tr.parsers[0].drop_content
             # tr is left-recursive and, therefore, wrapped by a Forward-parser
-            assert parser.tr.parser.parsers[0].drop_content
+            # assert parser.tr.parser.parsers[0].drop_content
         finally:
             set_config_value('left_recursion', lr)
 

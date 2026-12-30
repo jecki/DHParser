@@ -231,7 +231,6 @@ grammar-objects must not be shared between threads or processes. (See also
 
 from __future__ import annotations
 
-import ast
 import copy
 from functools import partial
 import os
@@ -1525,130 +1524,6 @@ def neutralize_unnamed_groups(rxp: str) -> str:
 RX_REF = LazyRE(r'Ref__\((\w+)\)')
 
 
-def _min_width(regex: str) -> int:
-    """Returns the minimal length of the text that a regular expression matches
-    or zero, if it cannot be determined."""
-    # SmartRE allows group-names which the re-module does not, e.g. (?P<:Text>...)
-    regex = re.sub(r'\(\?P<[^>]*>', '(', regex)
-    try:
-        try:
-            from re import _parser as sre_parser  # type: ignore
-        except ImportError:  # Python version < 3.11
-            import sre_parse as sre_parser        # type: ignore
-        return int(sre_parser.parse(regex).getwidth()[0])
-    except Exception:  # malformed regular expression or change of Python's internals
-        return 0
-
-
-def left_recursive_symbols(definitions: Dict[str, str]) -> Set[str]:
-    """Returns all symbols that can call themselves (directly or indirectly) at the
-    same location, i.e. without any text having been consumed in between::
-
-        >>> sorted(left_recursive_symbols({
-        ...     'expr': "Alternative(Series(expr, Text('+'), term), term)",
-        ...     'term': "Alternative(group, RegExp('[0-9]+'))",
-        ...     'group': "Series(Text('('), expr, Text(')'))"}))
-        ['expr']
-
-    In case of doubt, a parser is assumed to be "nullable", i.e. to be able to match
-    without consuming any text. So, the result may contain symbols that are not really
-    left-recursive, but (barring errors in the grammar) it does not miss any.
-
-    :param definitions: a mapping of symbols to the Python-code of their parsers.
-    """
-    PASS_THROUGH = {'Synonym', 'Drop', 'Capture', 'OneOrMore'}
-    CHOICE = {'Alternative', 'TextAlternative'}
-    nullable = set()  # type: MutableSet[str]
-
-    def literal_text(expr: ast.AST) -> Optional[str]:
-        """Returns the content of a string-literal. In f-strings, inserted values (i.e.
-        whitespace) are left out. Returns None, if expr is not a string-literal."""
-        if isinstance(expr, ast.JoinedStr):
-            return ''.join(literal_text(part) or '(?:)' for part in expr.values)
-        if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
-            return expr.value
-        return None
-
-    def is_optional(repetition: ast.AST) -> bool:
-        """Returns True, if the lower bound of a repetition, e.g. (0, 1) might be zero."""
-        lower = repetition.elts[0] if isinstance(repetition, ast.Tuple) else None
-        return not (isinstance(lower, ast.Constant) and lower.value)
-
-    def examine(expr: ast.AST) -> Tuple[bool, Set[str]]:
-        """Returns whether the parser defined by `expr` is nullable and the set of
-        symbols that it might call at the very location where it has been called itself."""
-        if isinstance(expr, ast.Name):
-            if expr.id in definitions:
-                return expr.id in nullable, {expr.id}
-            return True, set()  # whitespace or unknown
-        if not isinstance(expr, ast.Call):
-            return True, set()
-
-        func = expr.func
-        parser = func.attr if isinstance(func, ast.Attribute) else getattr(func, 'id', '')
-        if parser in ('Text', 'IgnoreCase'):
-            return not (expr.args and literal_text(expr.args[0])), set()
-        if parser in ('RegExp', 'SmartRE'):
-            regex = literal_text(expr.args[0]) if expr.args else None
-            return regex is None or _min_width(regex) == 0, set()
-        if parser == 'AnyChar':
-            return False, set()
-
-        items = [examine(arg) for arg in expr.args]
-        symbols = set()  # type: Set[str]
-        if parser == 'Series':
-            for item_nullable, item_symbols in items:
-                symbols |= item_symbols
-                if not item_nullable:
-                    return False, symbols
-            return True, symbols
-        for _, item_symbols in items:
-            symbols |= item_symbols
-        if parser in PASS_THROUGH:
-            return all(item_nullable for item_nullable, _ in items), symbols
-        if parser in CHOICE:
-            return any(item_nullable for item_nullable, _ in items), symbols
-        if parser in ('Interleave', 'Counted'):
-            repetitions = [kw.value for kw in expr.keywords if kw.arg == 'repetitions']
-            if repetitions and isinstance(repetitions[0], ast.List):
-                repetitions = repetitions[0].elts
-            if len(repetitions) == len(items):
-                return all(item_nullable or is_optional(repetition)
-                           for (item_nullable, _), repetition in zip(items, repetitions)), symbols
-        # Option, ZeroOrMore, Lookahead, Lookbehind etc., Retrieve, Pop, Custom, unknown parsers
-        return True, symbols
-
-    expressions = dict()  # type: Dict[str, ast.AST]
-    for symbol, code in definitions.items():
-        try:
-            expressions[symbol] = ast.parse(code.strip(), mode='eval').body
-        except SyntaxError:  # error in the grammar that has already been reported
-            nullable.add(symbol)
-
-    # Determine nullable symbols: Start with none and add symbols until nothing changes
-    size = -1
-    while len(nullable) > size:
-        size = len(nullable)
-        nullable.update([symbol for symbol, expr in expressions.items() if examine(expr)[0]])
-
-    # Determine which symbols can reach themselves without any text being consumed
-    called = {symbol: examine(expr)[1] for symbol, expr in expressions.items()}
-
-    def reaches_itself(symbol: str) -> bool:
-        visited = set()  # type: Set[str]
-        stack = [symbol]
-        while stack:
-            for sym in called.get(stack.pop(), ()):
-                if sym == symbol:
-                    return True
-                if sym not in visited:
-                    visited.add(sym)
-                    stack.append(sym)
-        return False
-
-    return {symbol for symbol in called if reaches_itself(symbol)}
-
-
 class EBNFCompilerError(CompilerError):
     r"""the Error that is raised by :py:class:`EBNFCompiler` class.
     (Not compilation errors in the strict sense,
@@ -2217,10 +2092,6 @@ class EBNFCompiler(Compiler):
 
         # minimize the necessary number of forward declarations
         self.optimize_definitions_order(definitions)
-        if self.left_recursion.lower() == 'full':
-            # Only Forward-parsers can grow a left-recursive match. Since a left-recursive
-            # cycle can be entered at any of its symbols, all of them must be Forward-parsers.
-            self.forward |= left_recursive_symbols(dict(definitions))
         self.root_symbol = root_symbol
 
         # provide for capturing of symbols that are variables, i.e. the
