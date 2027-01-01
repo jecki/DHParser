@@ -479,18 +479,32 @@ class TestInfiLoopsAndRecursion:
         assert not matches("'f' E '?' | 'f' E ';' | 'f' E '+n+n+n!'", doc)
 
     def test_backtracking_to_shorter_match_terminates(self):
-        parser = create_parser("""
+        """Retrying with shorter matches must not lead to an infinite loop in
+        Forward.__call__(). Both examples did so in earlier versions of the algorithm."""
+        def parse(ebnf, document):
+            parser = create_parser(ebnf)
+            results = []
+            # run in a thread so that an infinite loop makes the test fail instead of blocking it
+            thread = threading.Thread(target=lambda: results.append(parser(document)), daemon=True)
+            thread.start()
+            thread.join(timeout=10)
+            assert results, f"Parser did not terminate on: {document}"
+            return results[0]
+
+        result = parse("""
             S = S 'a' 'a' | A | 'c'
             A = B | A 'a' S
             B = S 'b' | A 'a' S | S A
-            """)
-        results = []
-        # run in a thread so that an infinite loop makes the test fail instead of blocking it
-        thread = threading.Thread(target=lambda: results.append(parser('ccbb')), daemon=True)
-        thread.start()
-        thread.join(timeout=10)
-        assert results, "Parser did not terminate!"
-        assert not results[0].errors, str(results[0].errors)
+            """, 'ccbb')
+        assert not result.errors, str(result.errors)
+
+        # this document is not part of the language, so the parser must stop and report an error
+        result = parse("""
+            S = S 'b' | 'b' 'c' | B A
+            A = S 'b' | 'a' 'c' | 'b' 'b'
+            B = 'c' 'b' 'b' | A S | 'b' S
+            """, 'bbcb')
+        assert result.errors
 
     def test_left_recursion_and_recursion_limit(self):
         """Hitting Python's recursion limit must be reported as an error, rather than
